@@ -155,13 +155,14 @@ namespace D3D11
 	/// @note Advances the stream position and updates the destination state.
 	void CameraData::LoadProperties(std::ifstream& ifs)
 	{
-		Common::FileIOHelper::BeginDataPackLoad(ifs, Graphics::ChunkKey::CAMERA_DATA);
-		Common::FileIOHelper::LoadFloat(ifs, ZoomFactor);
-		Common::FileIOHelper::LoadVector3(ifs, Offset);
-		Common::FileIOHelper::LoadVector3(ifs, Position);
+		Common::FTDS::String pack(Graphics::ChunkKey::CAMERA_DATA);
+		Common::FileIOHelper::BeginDataPackLoad(ifs, pack);
+		Common::FileIOHelper::LoadFloat(ifs, Graphics::ChunkKey::CAM_ZOOM, ZoomFactor);
+		Common::FileIOHelper::LoadVector3(ifs, Graphics::ChunkKey::CAM_OFFSET, Offset);
+		Common::FileIOHelper::LoadVector3(ifs, Graphics::ChunkKey::CAM_POSITION, Position);
 
 		Common::FTDS::String targetName = {};
-		Common::FileIOHelper::LoadBasicString(ifs, targetName);
+		Common::FileIOHelper::LoadBasicString(ifs, Graphics::ChunkKey::TARGET_ACTOR, targetName);
 		BindLoadedTarget(this, targetName);
 	}
 

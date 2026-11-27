@@ -40,6 +40,64 @@ namespace
 	}
 }
 
+static void LoadCamera(std::ifstream& stream, float& zoom, Math::FTVector3& offset, Math::FTVector3& position, Common::FTDS::String& target, bool zoomFirst)
+{
+	Common::FTDS::String pack("Camera Data");
+	Common::FileIOHelper::BeginDataPackLoad(stream, pack);
+	if (zoomFirst)
+	{
+		Common::FileIOHelper::LoadFloat(stream, "Zoom", zoom);
+		Common::FileIOHelper::LoadVector3(stream, "Offset", offset);
+		Common::FileIOHelper::LoadVector3(stream, "Position", position);
+		Common::FileIOHelper::LoadBasicString(stream, "Target Actor", target);
+		return;
+	}
+
+	Common::FileIOHelper::LoadVector3(stream, "Position", position);
+	Common::FileIOHelper::LoadBasicString(stream, "Target Actor", target);
+	Common::FileIOHelper::LoadFloat(stream, "Zoom", zoom);
+	Common::FileIOHelper::LoadVector3(stream, "Offset", offset);
+}
+
+static void TestCameraSaveOrder()
+{
+	const std::string path = TempPath("foxtrot-keyed-camera.chunk");
+	WriteChunk(
+		path,
+		"Camera Data<4>\n"
+		"\tZoom[float]\n"
+		"\t1.250000\n"
+		"\tOffset[Vector3]\n"
+		"\t(1.000000,2.000000,3.000000)\n"
+		"\tPosition[Vector3]\n"
+		"\t(4.000000,5.000000,6.000000)\n"
+		"\tTarget Actor[string]\n"
+		"\tHero\n");
+
+	std::ifstream forward;
+	Open(path, forward);
+	float zoom = 0.0f;
+	Math::FTVector3 offset;
+	Math::FTVector3 position;
+	Common::FTDS::String target;
+	LoadCamera(forward, zoom, offset, position, target, true);
+
+	std::ifstream swapped;
+	Open(path, swapped);
+	float swappedZoom = 0.0f;
+	Math::FTVector3 swappedOffset;
+	Math::FTVector3 swappedPosition;
+	Common::FTDS::String swappedTarget;
+	LoadCamera(swapped, swappedZoom, swappedOffset, swappedPosition, swappedTarget, false);
+
+	Check(zoom == 1.25f && swappedZoom == 1.25f, "camera zoom survives reordered loads");
+	Check(offset.x == 1.0f && offset.y == 2.0f && offset.z == 3.0f, "camera offset");
+	Check(swappedOffset.x == 1.0f && swappedOffset.y == 2.0f && swappedOffset.z == 3.0f, "reordered camera offset");
+	Check(position.x == 4.0f && position.y == 5.0f && position.z == 6.0f, "camera position");
+	Check(swappedPosition.x == 4.0f && swappedPosition.y == 5.0f && swappedPosition.z == 6.0f, "reordered camera position");
+	Check(target == "Hero" && swappedTarget == "Hero", "camera target survives reordered loads");
+}
+
 static void ExpectAssert(const char* exe, const char* mode)
 {
 	std::string command = std::string("\"") + exe + "\" " + mode;
@@ -426,6 +484,7 @@ int main(int argc, char** argv)
 	TestLegacyStreamLoads();
 	TestEmptyPackPops();
 	TestRemainingScalars();
+	TestCameraSaveOrder();
 	ExpectAssert(argv[0], "missing");
 	ExpectAssert(argv[0], "type");
 	ExpectAssert(argv[0], "parent");

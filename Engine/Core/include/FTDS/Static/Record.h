@@ -12,11 +12,15 @@ namespace Common
 			/// @brief Compares stored characters or a record key with the supplied text.
 			/// @param key Lookup key identifying the stored entry.
 			/// @return True when the compared values match; otherwise false.
-			bool Equal(String&& key) { return mKey.Equal(key.C_Str()); }
+			bool Equal(String&& key) { return !mIsInteger && mKey.Equal(key.C_Str()); }
 			/// @brief Compares stored characters or a record key with the supplied text.
 			/// @param key Lookup key identifying the stored entry.
 			/// @return True when the compared values match; otherwise false.
-			bool Equal(const char* key) { return mKey.Equal(std::move(key)); }
+			bool Equal(const char* key) { return !mIsInteger && mKey.Equal(std::move(key)); }
+			/// @brief Compares an integer-identity record with a 64-bit key.
+			/// @param key Integer identity stored for this record.
+			/// @return True when this record stores that integer; otherwise false.
+			bool Equal(uint64_t key) { return mIsInteger && mIntegerKey == key; }
 
 		public:
 			/// @brief Exposes the record's stored lookup key.
@@ -34,8 +38,10 @@ namespace Common
 			/// @note This overload assigns to rec and does not initialize this record from rec.
 			Record(Record* rec)
 			{
-				rec->mKey	= this->mKey;
-				rec->mValue = this->mValue;
+				rec->mKey		   = this->mKey;
+				rec->mValue		   = this->mValue;
+				rec->mIntegerKey   = this->mIntegerKey;
+				rec->mIsInteger	   = this->mIsInteger;
 			}
 
 			/// @brief Initializes a lookup key and its associated value.
@@ -47,9 +53,21 @@ namespace Common
 				mValue = value;
 			}
 
+			/// @brief Initializes an integer identity and its associated value.
+			/// @param key Integer identity stored for this record.
+			/// @param value Value to assign, insert, or process.
+			Record(uint64_t key, TYPE value)
+				: mValue(value)
+				, mIntegerKey(key)
+				, mIsInteger(true)
+			{
+			}
+
 		private:
-			String mKey;
-			TYPE   mValue;
+			String	 mKey;
+			TYPE	 mValue;
+			uint64_t mIntegerKey = 0;
+			bool	 mIsInteger	  = false;
 		};
 	} // namespace FTDS
 } // namespace Common

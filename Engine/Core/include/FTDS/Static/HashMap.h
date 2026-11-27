@@ -6,6 +6,9 @@
 #include "Debugging/DebugFuncs.h"
 #include "FTMath.h"
 
+#include <cstdint>
+#include <type_traits>
+
 namespace Common
 {
 	namespace FTDS
@@ -40,6 +43,54 @@ namespace Common
 			return GenerateHash_fnv1a_64(key) % arrSize;
 		}
 
+		/// @brief Mixes a 64-bit integer identity into a hash value.
+		/// @param key Integer identity to hash.
+		/// @return 64-bit hash value.
+		inline uint64_t GenerateHash_uint64(uint64_t key)
+		{
+			key += 0x9e3779b97f4a7c15ULL;
+			key = (key ^ (key >> 30)) * 0xbf58476d1ce4e5b9ULL;
+			key = (key ^ (key >> 27)) * 0x94d049bb133111ebULL;
+			key ^= key >> 31;
+			return key;
+		}
+
+		/// @brief Maps an integer identity into the available table slots.
+		/// @param key Integer identity identifying the stored entry.
+		/// @param arrSize Number of available hash-table slots; must be nonzero.
+		/// @return Slot index in [0, arrSize).
+		/// @pre arrSize must be nonzero.
+		inline size_t HashFunction(uint64_t key, size_t arrSize)
+		{
+			return static_cast<size_t>(GenerateHash_uint64(key) % arrSize);
+		}
+
+		/// @brief Selects keys that share one integer identity.
+		/// Integers, enums, and pointers other than C strings qualify.
+		/// FTDS::String, char*, and const char* stay on the text path.
+		template <typename Key>
+		struct IntegerIdentityKey
+		{
+			using Decayed				 = std::decay_t<Key>;
+			static constexpr bool value = !std::is_same_v<Decayed, String> &&
+										  !std::is_same_v<Decayed, char*> &&
+										  !std::is_same_v<Decayed, const char*> &&
+										  (std::is_integral_v<Decayed> || std::is_enum_v<Decayed> || std::is_pointer_v<Decayed>);
+		};
+
+		/// @brief Converts an integer, enum, or pointer into its 64-bit identity.
+		/// @param key Lookup key identifying the stored entry.
+		/// @return Unsigned integer used as the map key. Pointers contribute their address.
+		template <typename Key>
+		inline uint64_t IntegerIdentity(Key key)
+		{
+			using Decayed = std::decay_t<Key>;
+			if constexpr (std::is_pointer_v<Decayed>)
+				return static_cast<uint64_t>(reinterpret_cast<uintptr_t>(key));
+			else
+				return static_cast<uint64_t>(key);
+		}
+
 		// Sum the ASCII code numbers from the alphabets of the key.
 		/// @brief Computes a numeric key from the character codes in the supplied text.
 		/// @param key Lookup key identifying the stored entry.
@@ -60,66 +111,56 @@ namespace Common
 		{
 		public:
 			/// @brief Adds a keyed or positioned element to the container.
-			/// @param key Lookup key identifying the stored entry.
+			/// @param key Integer, enum, or non-text pointer identifying the stored entry.
 			/// @param value Value to assign, insert, or process.
-			void Insert(int key, TYPE value)
+			/// @note A second insert of the same identity replaces the stored value and leaves the previous pointer alive.
+			template <typename Key>
+			std::enable_if_t<IntegerIdentityKey<Key>::value> Insert(Key key, TYPE value)
 			{
-				Common::FTDS::String conv;
-				ToString(conv, key);
-				this->Insert(conv, value);
+				this->InsertIdentity(FTDS::IntegerIdentity(key), value);
 			}
 
 			/// @brief Adds a keyed or positioned element to the container.
 			/// @param key Lookup key identifying the stored entry.
 			/// @param value Value to assign, insert, or process.
+			/// @note A second insert of the same text replaces the stored value.
 			void Insert(Common::FTDS::String key, TYPE value)
 			{
-				// HashChainMap uses FTDS::Array,
-				// the number of slots will not be dynamic,
-				// whereas the linked list inside a slot will be.
 				assert(0 < this->Capacity());
 
-				// Get Hash Value from HashFuntion()
 				size_t hashVal = FTDS::HashFunction(key.C_Str(), this->Capacity());
-
-				Record<TYPE>* node = DBG_NEW Record<TYPE>(key, value);
-				if (this->mData[hashVal])
+				size_t vacant  = 0;
+				size_t found   = FindSlot(hashVal, vacant, [&](Record<TYPE>* rec) { return rec->Equal(key.C_Str()); });
+				if (found < this->Capacity())
 				{
-					size_t pow2 = Math::NextPowerOf2(static_cast<int>(this->Capacity()));
-					// Perform Quadratic probing
-					for (size_t i = 1; i <= pow2; ++i)
-					{
-						size_t qIndex = (hashVal + (i + i * i) / 2) % pow2;
-
-						if (qIndex >= this->Capacity())
-							continue;
-
-						if (this->mData[qIndex] == nullptr)
-						{
-							hashVal = qIndex;
-							break;
-						}
-					}
-				}
-				if (this->mData[hashVal])
-				{
-					Common::Debug::LogError(__LINE__, __FILE__, "HashMap is full");
-					delete node;
-					node = nullptr;
+					this->mData[found]->Value() = value;
 					return;
 				}
-				this->mData[hashVal] = node;
+				if (vacant >= this->Capacity())
+				{
+					Common::Debug::LogError(__LINE__, __FILE__, "HashMap is full");
+					return;
+				}
+				this->mData[vacant] = DBG_NEW Record<TYPE>(key, value);
 				++mSize;
 			}
 
-			/// @brief Retrieves the element or record selected by an index or key.
-			/// @param key Lookup key identifying the stored entry.
+			/// @brief Retrieves the element or record selected by an integer identity.
+			/// @param key Integer, enum, or non-text pointer identifying the stored entry.
 			/// @return Borrowed record for the key, or nullptr when the lookup fails.
-			FTDS::Record<TYPE>* At(const int key)
+			template <typename Key>
+			std::enable_if_t<IntegerIdentityKey<Key>::value, FTDS::Record<TYPE>*> At(Key key)
 			{
-				Common::FTDS::String conv;
-				ToString(conv, key);
-				return this->At(conv);
+				if (this->Capacity() < 1)
+					return nullptr;
+
+				uint64_t identity = FTDS::IntegerIdentity(key);
+				size_t	 hashVal  = FTDS::HashFunction(identity, this->Capacity());
+				size_t	 vacant	  = 0;
+				size_t	 found	  = FindSlot(hashVal, vacant, [&](Record<TYPE>* rec) { return rec->Equal(identity); });
+				if (found >= this->Capacity())
+					return nullptr;
+				return this->mData[found];
 			}
 
 			/// @brief Retrieves the element or record selected by an index or key.
@@ -146,29 +187,12 @@ namespace Common
 				if (!key || this->Capacity() < 1)
 					return nullptr;
 
-				// Get Hash Value from HashFuntion()
 				size_t hashVal = FTDS::HashFunction(key, this->Capacity());
-
-				FTDS::Record<TYPE>* rec = this->mData[hashVal];
-				if (rec)
-					if (rec->Equal(key))
-						return rec;
-
-				size_t pow2 = Math::NextPowerOf2(static_cast<int>(this->Capacity()));
-				// Perform Quadratic probing
-				for (size_t i = 1; i <= pow2; ++i)
-				{
-					size_t qIndex = (hashVal + (i + i * i) / 2) % pow2;
-
-					if (qIndex >= this->Capacity())
-						continue;
-
-					rec = this->mData[qIndex];
-					if (rec)
-						if (rec->Equal(key))
-							return rec;
-				}
-				return nullptr;
+				size_t vacant  = 0;
+				size_t found   = FindSlot(hashVal, vacant, [&](Record<TYPE>* rec) { return rec->Equal(key); });
+				if (found >= this->Capacity())
+					return nullptr;
+				return this->mData[found];
 			}
 
 			/// @brief Removes the element selected by the supplied index or key.
@@ -290,6 +314,66 @@ namespace Common
 			}
 
 		private:
+			/// @brief Inserts an integer identity or replaces the value already stored for it.
+			/// @param identity 64-bit key shared by integers, enums, and pointer addresses.
+			/// @param value Value to assign, insert, or process.
+			void InsertIdentity(uint64_t identity, TYPE value)
+			{
+				assert(0 < this->Capacity());
+
+				size_t hashVal = FTDS::HashFunction(identity, this->Capacity());
+				size_t vacant  = 0;
+				size_t found   = FindSlot(hashVal, vacant, [&](Record<TYPE>* rec) { return rec->Equal(identity); });
+				if (found < this->Capacity())
+				{
+					this->mData[found]->Value() = value;
+					return;
+				}
+				if (vacant >= this->Capacity())
+				{
+					Common::Debug::LogError(__LINE__, __FILE__, "HashMap is full");
+					return;
+				}
+				this->mData[vacant] = DBG_NEW Record<TYPE>(identity, value);
+				++mSize;
+			}
+
+			/// @brief Walks the home slot and the quadratic probe.
+			/// @param hashVal Home slot produced by the key hash.
+			/// @param vacant Receives the first empty slot visited, or Capacity() when the probe has none.
+			/// @param match Predicate that reports whether a stored record has the requested key.
+			/// @return Index of the matching record, or Capacity() when the probe does not find one.
+			template <class Match>
+			size_t FindSlot(size_t hashVal, size_t& vacant, Match&& match)
+			{
+				vacant = this->Capacity();
+
+				auto visit = [&](size_t index) -> bool {
+					Record<TYPE>* rec = this->mData[index];
+					if (!rec)
+					{
+						if (vacant == this->Capacity())
+							vacant = index;
+						return false;
+					}
+					return match(rec);
+				};
+
+				if (visit(hashVal))
+					return hashVal;
+
+				size_t pow2 = Math::NextPowerOf2(static_cast<int>(this->Capacity()));
+				for (size_t i = 1; i <= pow2; ++i)
+				{
+					size_t qIndex = (hashVal + (i + i * i) / 2) % pow2;
+					if (qIndex >= this->Capacity())
+						continue;
+					if (visit(qIndex))
+						return qIndex;
+				}
+				return this->Capacity();
+			}
+
 			size_t mSize;
 		};
 

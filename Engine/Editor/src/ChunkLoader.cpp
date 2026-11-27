@@ -197,10 +197,15 @@ namespace Editor
 		std::ifstream ifs(chunkPath);
 		ChunkLoader::LoadChunkData(ifs);
 
-		size_t count = Common::FileIOHelper::BeginDataPackLoad(ifs, Core::ChunkKey::RES_DATA).first;
-		while (0 < count)
+		Common::FTDS::String resData(Core::ChunkKey::RES_DATA);
+		Common::FileIOHelper::BeginDataPackLoad(ifs, resData);
+		Common::FTDS::DynamicArray<Common::FTDS::String> names;
+		Common::FileIOHelper::CopyChildDataPackNames(ifs, names);
+		for (size_t i = 0; i < names.GetSize(); ++i)
 		{
-			Common::FTDS::String dllName = Common::FileIOHelper::BeginDataPackLoad(ifs).second;
+			Common::FileIOHelper::BeginDataPackLoad(ifs, names.At(i));
+			Common::FTDS::String dllName;
+			dllName.Assign(names.At(i));
 			if (auto* plugins = Core::GetAvailablePlugins())
 			{
 				Common::IPlugin* plugin		= plugins->At(dllName)->Value();
@@ -208,7 +213,6 @@ namespace Editor
 				if (resService)
 					static_cast<Core::IEditorResourceService*>(resService)->LoadReferencedResources(ifs);
 			}
-			--count;
 		}
 
 		if (auto* plugins = Core::GetAvailablePlugins())

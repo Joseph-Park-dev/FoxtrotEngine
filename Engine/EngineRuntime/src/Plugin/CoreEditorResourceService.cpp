@@ -76,6 +76,13 @@ namespace Core
 	{
 		if (!key || !*key)
 			return false;
+
+		bool				 isPack = false;
+		Common::FTDS::String entryKey;
+		Common::FTDS::String typeName;
+		if (Common::FileIOHelper::CopyUnconsumedEntry(ifs, 0, isPack, entryKey, typeName))
+			return isPack && entryKey.Contains(key);
+
 		if (ifs.fail())
 			ifs.clear();
 

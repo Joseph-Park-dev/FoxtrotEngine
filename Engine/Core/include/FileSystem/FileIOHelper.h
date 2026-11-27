@@ -152,6 +152,19 @@ namespace Common
 		/// @param typeName Receives the type text, such as int or string. The field stays unconsumed.
 		/// @note Parent is saved as int when an actor has a parent and as string NULL OBJECT otherwise.
 		FT_CORE_API static void CopyUnconsumedFieldType(std::ifstream& ifs, const Common::FTDS::String& key, Common::FTDS::String& typeName);
+		/// @brief Copies one unconsumed direct entry without consuming it.
+		/// @param ifs Stream with an open buffered pack.
+		/// @param unconsumedIndex Zero is the first unconsumed direct entry. Later indexes skip consumed entries.
+		/// @param isPack Receives true when that entry is a child pack.
+		/// @param key Receives the pack name or field key.
+		/// @param typeName Receives the field [type]. Empty for a child pack.
+		/// @return False when no pack is open or the index is past the unconsumed entries.
+		FT_CORE_API static bool CopyUnconsumedEntry(
+			std::ifstream& ifs,
+			size_t unconsumedIndex,
+			bool& isPack,
+			Common::FTDS::String& key,
+			Common::FTDS::String& typeName);
 
 		// template <typename RESOURCE>
 		// static  void LoadResource(std::ifstream& ifs, RESOURCE*& res, Common::FTDS::HashMap<RESOURCE*>* map)

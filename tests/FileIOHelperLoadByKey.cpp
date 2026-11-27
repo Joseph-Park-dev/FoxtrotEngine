@@ -756,6 +756,58 @@ static void TestActorPackNames()
 	Check(heroId == 1 && villainId == 2, "actor packs open by the name stored in the file");
 }
 
+static void TestResourceFields()
+{
+	const std::string path = TempPath("foxtrot-keyed-resources.chunk");
+	WriteChunk(
+		path,
+		"CSV<2>\n"
+		"\tCSV<2>\n"
+		"\t\tPath[string]\n"
+		"\t\tAssets/a.csv\n"
+		"\t\tFileName[string]\n"
+		"\t\ta.csv\n"
+		"\tCSV<2>\n"
+		"\t\tFileName[string]\n"
+		"\t\tb.csv\n"
+		"\t\tFileName[string]\n"
+		"\t\tAssets/b.csv\n"
+		"Next<0>\n");
+
+	std::ifstream stream;
+	Open(path, stream);
+	Common::FTDS::String csv("CSV");
+	Common::FileIOHelper::BeginDataPackLoad(stream, csv);
+	Common::FTDS::DynamicArray<Common::FTDS::String> names;
+	Common::FileIOHelper::CopyChildDataPackNames(stream, names);
+	Check(names.GetSize() == 2 && names.At(0) == "CSV" && names.At(1) == "CSV", "resource child packs");
+
+	bool isPack = true;
+	Common::FTDS::String key;
+	Common::FTDS::String typeName;
+	Common::FileIOHelper::BeginDataPackLoad(stream, names.At(0));
+	Check(Common::FileIOHelper::CopyUnconsumedEntry(stream, 0, isPack, key, typeName), "path entry is visible");
+	Check(!isPack && key == "Path" && typeName == "string", "path stays unconsumed");
+	Check(Common::FileIOHelper::CopyUnconsumedEntry(stream, 1, isPack, key, typeName), "file name entry is visible");
+	Check(!isPack && key == "FileName", "file name follows path");
+
+	Common::FTDS::String fileName;
+	Common::FTDS::String relPath;
+	Common::FileIOHelper::LoadBasicString(stream, "FileName", fileName);
+	Common::FileIOHelper::LoadBasicString(stream, "Path", relPath);
+	Check(fileName == "a.csv" && relPath == "Assets/a.csv", "path and file name follow their keys");
+
+	Common::FileIOHelper::BeginDataPackLoad(stream, names.At(1));
+	Common::FTDS::String firstName;
+	Common::FTDS::String secondName;
+	Common::FileIOHelper::LoadBasicString(stream, "FileName", firstName);
+	Common::FileIOHelper::LoadBasicString(stream, "FileName", secondName);
+	Check(firstName == "b.csv" && secondName == "Assets/b.csv", "repeated file name keys stay in file order");
+
+	Common::FTDS::String next("Next");
+	Common::FileIOHelper::BeginDataPackLoad(stream, next);
+}
+
 int main(int argc, char** argv)
 {
 	_set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
@@ -797,6 +849,7 @@ int main(int argc, char** argv)
 	TestActorSaveOrder();
 	TestComponentList();
 	TestActorPackNames();
+	TestResourceFields();
 	ExpectAssert(argv[0], "missing");
 	ExpectAssert(argv[0], "type");
 	ExpectAssert(argv[0], "parent");

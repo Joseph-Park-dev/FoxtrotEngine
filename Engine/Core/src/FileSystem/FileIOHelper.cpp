@@ -864,6 +864,47 @@ namespace Common
 		assert(false);
 	}
 
+	/// @brief Copies one unconsumed direct entry without consuming it.
+	/// @param ifs Stream with an open buffered pack.
+	/// @param unconsumedIndex Zero is the first unconsumed direct entry.
+	/// @param isPack Receives true when that entry is a child pack.
+	/// @param key Receives the pack name or field key.
+	/// @param typeName Receives the field [type]. Empty for a child pack.
+	/// @return False when no pack is open or the index is past the unconsumed entries.
+	bool FileIOHelper::CopyUnconsumedEntry(
+		std::ifstream& ifs,
+		size_t unconsumedIndex,
+		bool& isPack,
+		Common::FTDS::String& key,
+		Common::FTDS::String& typeName)
+	{
+		StreamPacks* state = FindPacks(ifs);
+		if (!state || state->Stack.empty())
+			return false;
+
+		size_t seen = 0;
+		Pack* current = state->Stack.back();
+		for (const PackEntry& entry : current->Entries)
+		{
+			if (entry.Consumed)
+				continue;
+			if (seen != unconsumedIndex)
+			{
+				++seen;
+				continue;
+			}
+
+			isPack = entry.IsPack;
+			key.Assign(entry.Key);
+			if (entry.IsPack)
+				typeName.Clear();
+			else
+				typeName.Assign(entry.TypeName);
+			return true;
+		}
+		return false;
+	}
+
 	/// @brief Extracts a vector3 value from a serialized text line.
 	/// @param line Text line to parse or modify.
 	/// @param arg Receives the parsed value.

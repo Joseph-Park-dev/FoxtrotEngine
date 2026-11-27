@@ -35,15 +35,18 @@ namespace Common
 		/// @param factory Optional factory callback used to construct a resource from its definition.
 		void LoadResourcesFromChunk(std::ifstream& ifs, void* userData)
 		{
-			size_t resCount = Common::FileIOHelper::BeginDataPackLoad(ifs).first;
+			Common::FTDS::String packName(FTRESOURCE::GetName());
+			size_t resCount = Common::FileIOHelper::BeginDataPackLoad(ifs, packName).first;
 			if (resCount < 1)
 				return;
 
 			mResources->Reserve(resCount);
-			while (0 < resCount)
+			Common::FTDS::DynamicArray<Common::FTDS::String> names;
+			Common::FileIOHelper::CopyChildDataPackNames(ifs, names);
+			for (size_t i = 0; i < names.GetSize(); ++i)
 			{
+				Common::FileIOHelper::BeginDataPackLoad(ifs, names.At(i));
 				LoadResource(ifs, userData);
-				--resCount; // Key of the next resource to be imported.
 			}
 		}
 
@@ -51,15 +54,18 @@ namespace Common
 		/// @param ifs Input stream positioned at the expected data; reading advances its position.
 		void LoadResourcesFromChunk(std::ifstream& ifs)
 		{
-			size_t resCount = Common::FileIOHelper::BeginDataPackLoad(ifs).first;
+			Common::FTDS::String packName(FTRESOURCE::GetName());
+			size_t resCount = Common::FileIOHelper::BeginDataPackLoad(ifs, packName).first;
 			if (resCount < 1)
 				return;
 
 			mResources->Reserve(resCount);
-			while (0 < resCount)
+			Common::FTDS::DynamicArray<Common::FTDS::String> names;
+			Common::FileIOHelper::CopyChildDataPackNames(ifs, names);
+			for (size_t i = 0; i < names.GetSize(); ++i)
 			{
+				Common::FileIOHelper::BeginDataPackLoad(ifs, names.At(i));
 				LoadResource(ifs);
-				--resCount; // Key of the next resource to be imported.
 			}
 		}
 
@@ -151,12 +157,10 @@ namespace Common
 		/// @throws std::runtime_error If the operation encounters the failure condition checked by this implementation.
 		void LoadResource(std::ifstream& ifs, void* userData = nullptr)
 		{
-			Common::FileIOHelper::BeginDataPackLoad(ifs);
-
 			Common::FTDS::String relPath;
 			Common::FTDS::String fileName;
-			Common::FileIOHelper::LoadBasicString(ifs, relPath);
-			Common::FileIOHelper::LoadBasicString(ifs, fileName);
+			Common::FileIOHelper::LoadBasicString(ifs, Common::ChunkKey::FTResource::RELATIVE_PATH, relPath);
+			Common::FileIOHelper::LoadBasicString(ifs, Common::ChunkKey::FTResource::FILE_NAME, fileName);
 
 			Common::FTResourceDef resDef{ fileName.C_Str(), relPath.C_Str() };
 
@@ -236,37 +240,12 @@ namespace Common
 
 				bool NextIsDataPack(std::ifstream& stream)
 				{
-					if (stream.fail())
-						stream.clear();
-					const std::streampos pos = stream.tellg();
-					Common::FTDS::String line;
-					const bool			 got = Common::FileIOHelper::GetLine(stream, line);
-					if (stream.fail())
-						stream.clear();
-					stream.seekg(pos);
-					if (!got)
+					bool isPack = false;
+					Common::FTDS::String key;
+					Common::FTDS::String typeName;
+					if (!Common::FileIOHelper::CopyUnconsumedEntry(stream, 0, isPack, key, typeName))
 						return false;
-					return line.Contains("<") && line.Contains(">");
-				}
-
-				void Rewind(std::ifstream& stream, std::streampos pos)
-				{
-					if (stream.fail())
-						stream.clear();
-					stream.seekg(pos);
-				}
-
-				bool ReadFieldHeader(std::ifstream& stream, Common::FTDS::String& key, bool& isString)
-				{
-					Common::FTDS::String line;
-					if (!Common::FileIOHelper::GetLine(stream, line))
-						return false;
-					line.ExtractUntilLast(key, "[");
-					key.ExtractFromLast("\t");
-					isString = line.Contains("[string]");
-					Common::FTDS::String value;
-					Common::FileIOHelper::GetLine(stream, value);
-					return true;
+					return isPack;
 				}
 
 				bool IsIdentityPair(const Common::FTDS::String& first, const Common::FTDS::String& second) const
@@ -289,57 +268,56 @@ namespace Common
 					if (remaining < 2 || NextIsDataPack(stream))
 						return false;
 
-					if (stream.fail())
-						stream.clear();
-					const std::streampos start = stream.tellg();
+					bool				 firstPack	  = false;
+					bool				 secondPack	  = false;
 					Common::FTDS::String first;
 					Common::FTDS::String second;
-					bool				 firstString  = false;
-					bool				 secondString = false;
-					if (!ReadFieldHeader(stream, first, firstString) ||
-						NextIsDataPack(stream) ||
-						!ReadFieldHeader(stream, second, secondString) ||
-						!firstString ||
-						!secondString ||
+					Common::FTDS::String firstType;
+					Common::FTDS::String secondType;
+					if (!Common::FileIOHelper::CopyUnconsumedEntry(stream, 0, firstPack, first, firstType) ||
+						!Common::FileIOHelper::CopyUnconsumedEntry(stream, 1, secondPack, second, secondType) ||
+						firstPack ||
+						secondPack ||
+						!firstType.Equal("string") ||
+						!secondType.Equal("string") ||
 						!IsIdentityPair(first, second))
-					{
-						Rewind(stream, start);
 						return false;
-					}
 
-					Rewind(stream, start);
-					Common::FTResource probe;
-					probe.FTResource::LoadProperties(stream);
-					if (probe.GetFileName())
-						fileName.Assign(*probe.GetFileName());
-					if (probe.GetRelativePath())
-						path.Assign(*probe.GetRelativePath());
+					// Save writes the file name then the path. The file stores that pair in reverse,
+					// and a repeated FileName key still assigns the first value to the path.
+					if (first.Equal(Common::ChunkKey::FTResource::RELATIVE_PATH))
+					{
+						Common::FileIOHelper::LoadBasicString(stream, Common::ChunkKey::FTResource::RELATIVE_PATH, path);
+						Common::FileIOHelper::LoadBasicString(stream, Common::ChunkKey::FTResource::FILE_NAME, fileName);
+					}
+					else
+					{
+						Common::FTDS::String firstValue;
+						Common::FTDS::String secondValue;
+						Common::FileIOHelper::LoadBasicString(stream, Common::ChunkKey::FTResource::FILE_NAME, firstValue);
+						Common::FileIOHelper::LoadBasicString(stream, Common::ChunkKey::FTResource::FILE_NAME, secondValue);
+						path.Assign(firstValue);
+						fileName.Assign(secondValue);
+					}
 					return true;
 				}
 
 				void NoteField(std::ifstream& stream, Common::FTDS::String& fileName, Common::FTDS::String& path)
 				{
-					if (stream.fail())
-						stream.clear();
-					const std::streampos pos = stream.tellg();
-					Common::FTDS::String line;
-					if (!Common::FileIOHelper::GetLine(stream, line))
+					bool				 isPack = false;
+					Common::FTDS::String key;
+					Common::FTDS::String typeName;
+					if (!Common::FileIOHelper::CopyUnconsumedEntry(stream, 0, isPack, key, typeName) || isPack)
 						return;
 
-					const bool			 isString = line.Contains("[string]");
-					Common::FTDS::String key;
-					line.ExtractUntilLast(key, "[");
-					key.ExtractFromLast("\t");
-					if (!isString)
+					Common::FTDS::String value;
+					if (!typeName.Equal("string"))
 					{
-						Common::FTDS::String discard;
-						Common::FileIOHelper::GetLine(stream, discard);
+						Common::FileIOHelper::LoadBasicString(stream, value);
 						return;
 					}
 
-					Rewind(stream, pos);
-					Common::FTDS::String value;
-					Common::FileIOHelper::LoadBasicString(stream, value);
+					Common::FileIOHelper::LoadBasicString(stream, key, value);
 					if (key.Equal(Common::ChunkKey::FTResource::RELATIVE_PATH) && path.IsEmpty())
 						path.Assign(value);
 					else if (key.Equal(Common::ChunkKey::FTResource::FILE_NAME) && fileName.IsEmpty())
@@ -442,26 +420,39 @@ namespace Common
 
 				void ReadFlat(std::ifstream& stream)
 				{
-					Common::FTResource probe;
-					probe.FTResource::LoadProperties(stream);
 					Common::FTDS::String fileName;
 					Common::FTDS::String path;
-					if (probe.GetFileName())
-						fileName.Assign(*probe.GetFileName());
-					if (probe.GetRelativePath())
-						path.Assign(*probe.GetRelativePath());
+					if (!TakeIdentity(stream, 2, fileName, path))
+					{
+						Common::FTResource probe;
+						probe.FTResource::LoadProperties(stream);
+						if (probe.GetFileName())
+							fileName.Assign(*probe.GetFileName());
+						if (probe.GetRelativePath())
+							path.Assign(*probe.GetRelativePath());
+					}
 					Keep(fileName, path, PackFactory);
 				}
 
 				void SkipField(std::ifstream& stream)
 				{
+					bool				 isPack = false;
+					Common::FTDS::String key;
+					Common::FTDS::String typeName;
+					if (!Common::FileIOHelper::CopyUnconsumedEntry(stream, 0, isPack, key, typeName))
+						return;
+					if (isPack)
+					{
+						Common::FileIOHelper::BeginDataPackLoad(stream);
+						return;
+					}
 					Common::FTDS::String discard;
-					Common::FileIOHelper::GetLine(stream, discard);
-					Common::FileIOHelper::GetLine(stream, discard);
+					Common::FileIOHelper::LoadBasicString(stream, discard);
 				}
 			};
 
-			size_t count = Common::FileIOHelper::BeginDataPackLoad(ifs, FTRESOURCE::GetName()).first;
+			Common::FTDS::String packName(FTRESOURCE::GetName());
+			size_t count = Common::FileIOHelper::BeginDataPackLoad(ifs, packName).first;
 			if (count < 1)
 				return;
 

@@ -103,7 +103,11 @@ namespace Core
 		if (!mOrigin)
 			mOrigin = DBG_NEW Actor(Common::ChunkKey::ID::CLONE);
 
-		Common::FileIOHelper::BeginDataPackLoad(ifs);
+		Common::FTDS::String* fileName = GetFileName();
+		if (fileName && !fileName->IsEmpty())
+			Common::FileIOHelper::BeginDataPackLoad(ifs, *fileName);
+		else
+			Common::FileIOHelper::BeginDataPackLoad(ifs);
 		mOrigin->LoadProperties(ifs);
 		mOrigin->LoadComponents(ifs);
 		mIsLoaded = true;

@@ -244,6 +244,62 @@ namespace Common
 			assert(match.Found);
 			return match;
 		}
+
+		// A buffered pack has already moved the stream past its entries. No-key reads
+		// inside that pack take the next unconsumed entry so existing LoadProperties
+		// still receive the saved value.
+		bool TakeNextBufferedValue(std::ifstream& ifs, Common::FTDS::String& valueLine, bool& found)
+		{
+			found = false;
+			StreamPacks* state = FindPacks(ifs);
+			if (!state || state->Stack.empty())
+				return false;
+
+			Pack* current = state->Stack.back();
+			for (PackEntry& entry : current->Entries)
+			{
+				if (entry.Consumed)
+					continue;
+
+				assert(!entry.IsPack);
+				if (entry.IsPack)
+					return true;
+
+				found = true;
+				valueLine.Assign(entry.ValueLine);
+				entry.Consumed = true;
+				PopFinishedPacks(ifs);
+				return true;
+			}
+
+			assert(found);
+			return true;
+		}
+
+		std::pair<size_t, Common::FTDS::String> OpenNextBufferedChild(std::ifstream& ifs, StreamPacks& state)
+		{
+			Pack* current = state.Stack.back();
+			PackEntry* found = nullptr;
+			for (PackEntry& entry : current->Entries)
+			{
+				if (entry.Consumed || !entry.IsPack)
+					continue;
+				found = &entry;
+				break;
+			}
+
+			assert(found && found->Child);
+			if (!found || !found->Child)
+				return std::make_pair(static_cast<size_t>(0), Common::FTDS::String());
+
+			const size_t count = found->Child->Entries.size();
+			Common::FTDS::String name;
+			name.Assign(found->Child->Name);
+			found->Consumed = true;
+			state.Stack.push_back(found->Child);
+			PopFinishedPacks(ifs);
+			return std::make_pair(count, name);
+		}
 	} // namespace
 
 	std::list<Common::FTDS::String> Common::FileIOHelper::mDataBuffer	   = {};
@@ -258,6 +314,12 @@ namespace Common
 	/// @return Pair containing the entry count and parsed data-pack key.
 	std::pair<size_t, Common::FTDS::String> Common::FileIOHelper::BeginDataPackLoad(std::ifstream& ifs)
 	{
+		if (StreamPacks* state = FindPacks(ifs))
+		{
+			if (!state->Stack.empty())
+				return OpenNextBufferedChild(ifs, *state);
+		}
+
 		Common::FTDS::String loadedDataPackKey;
 		GetLine(ifs, loadedDataPackKey, '\n');
 
@@ -285,6 +347,15 @@ namespace Common
 	/// @return Pair containing the entry count and parsed data-pack key.
 	std::pair<size_t, Common::FTDS::String> Common::FileIOHelper::BeginDataPackLoad(std::ifstream& ifs, const char* dataPackKey)
 	{
+		if (StreamPacks* state = FindPacks(ifs))
+		{
+			if (!state->Stack.empty())
+			{
+				Common::FTDS::String key(dataPackKey);
+				return OpenBufferedChild(ifs, *state, key);
+			}
+		}
+
 		Common::FTDS::String loadedDataPackKey;
 		GetLine(ifs, loadedDataPackKey, '\n');
 
@@ -358,6 +429,15 @@ namespace Common
 	/// @note Advances the stream position and updates the destination state.
 	void FileIOHelper::LoadInt(std::ifstream& ifs, int& intVal)
 	{
+		Common::FTDS::String buffered;
+		bool found = false;
+		if (TakeNextBufferedValue(ifs, buffered, found))
+		{
+			if (found)
+				ParseInt(buffered, intVal);
+			return;
+		}
+
 		// Parse data information.
 		Common::FTDS::String line;
 		GetLine(ifs, line, '\n');
@@ -380,6 +460,15 @@ namespace Common
 	/// @note Advances the stream position and updates the destination state.
 	void FileIOHelper::LoadUnsignedInt(std::ifstream& ifs, unsigned int& intVal)
 	{
+		Common::FTDS::String buffered;
+		bool found = false;
+		if (TakeNextBufferedValue(ifs, buffered, found))
+		{
+			if (found)
+				ParseUnsignedInt(buffered, intVal);
+			return;
+		}
+
 		// Parse data information.
 		Common::FTDS::String line;
 		GetLine(ifs, line, '\n');
@@ -402,6 +491,15 @@ namespace Common
 	/// @note Advances the stream position and updates the destination state.
 	void FileIOHelper::LoadSize(std::ifstream& ifs, size_t& sizeVal)
 	{
+		Common::FTDS::String buffered;
+		bool found = false;
+		if (TakeNextBufferedValue(ifs, buffered, found))
+		{
+			if (found)
+				ParseSize(buffered, sizeVal);
+			return;
+		}
+
 		// Parse data information.
 		Common::FTDS::String line;
 		GetLine(ifs, line, '\n');
@@ -424,6 +522,15 @@ namespace Common
 	/// @note Advances the stream position and updates the destination state.
 	void FileIOHelper::LoadFloat(std::ifstream& ifs, float& floatVal)
 	{
+		Common::FTDS::String buffered;
+		bool found = false;
+		if (TakeNextBufferedValue(ifs, buffered, found))
+		{
+			if (found)
+				ParseFloat(buffered, floatVal);
+			return;
+		}
+
 		// Parse data information.
 		Common::FTDS::String line;
 		GetLine(ifs, line, '\n');
@@ -446,6 +553,15 @@ namespace Common
 	/// @note Advances the stream position and updates the destination state.
 	void FileIOHelper::LoadBool(std::ifstream& ifs, bool& boolVal)
 	{
+		Common::FTDS::String buffered;
+		bool found = false;
+		if (TakeNextBufferedValue(ifs, buffered, found))
+		{
+			if (found)
+				ParseBool(buffered, boolVal);
+			return;
+		}
+
 		// Parse data information.
 		Common::FTDS::String line;
 		GetLine(ifs, line, '\n');
@@ -468,6 +584,18 @@ namespace Common
 	/// @note Advances the stream position and updates the destination state.
 	void FileIOHelper::LoadBasicString(std::ifstream& ifs, Common::FTDS::String& strVal)
 	{
+		Common::FTDS::String buffered;
+		bool found = false;
+		if (TakeNextBufferedValue(ifs, buffered, found))
+		{
+			if (found)
+			{
+				ParseString(buffered, strVal);
+				strVal.ExtractFromLast("\t");
+			}
+			return;
+		}
+
 		// Parse data information.
 		Common::FTDS::String line;
 		GetLine(ifs, line, '\n');
@@ -492,6 +620,15 @@ namespace Common
 	/// @note Advances the stream position and updates the destination state.
 	void FileIOHelper::LoadVector2(std::ifstream& ifs, Math::FTVector2& vec2)
 	{
+		Common::FTDS::String buffered;
+		bool found = false;
+		if (TakeNextBufferedValue(ifs, buffered, found))
+		{
+			if (found)
+				ParseVector2(buffered, vec2);
+			return;
+		}
+
 		// Parse data information.
 		Common::FTDS::String line;
 		GetLine(ifs, line, '\n');
@@ -514,6 +651,15 @@ namespace Common
 	/// @note Advances the stream position and updates the destination state.
 	void FileIOHelper::LoadVector3(std::ifstream& ifs, Math::FTVector3& vec3)
 	{
+		Common::FTDS::String buffered;
+		bool found = false;
+		if (TakeNextBufferedValue(ifs, buffered, found))
+		{
+			if (found)
+				ParseVector3(buffered, vec3);
+			return;
+		}
+
 		// Parse data information.
 		Common::FTDS::String line;
 		GetLine(ifs, line, '\n');
@@ -536,6 +682,15 @@ namespace Common
 	/// @note Advances the stream position and updates the destination state.
 	void FileIOHelper::LoadVector4(std::ifstream& ifs, Math::FTVector4& vec4)
 	{
+		Common::FTDS::String buffered;
+		bool found = false;
+		if (TakeNextBufferedValue(ifs, buffered, found))
+		{
+			if (found)
+				ParseVector4(buffered, vec4);
+			return;
+		}
+
 		// Parse data information.
 		Common::FTDS::String line;
 		GetLine(ifs, line, '\n');

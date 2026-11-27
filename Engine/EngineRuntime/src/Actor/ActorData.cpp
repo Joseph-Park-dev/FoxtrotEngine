@@ -514,15 +514,18 @@ namespace Common
 	/// @param ifs Input stream positioned at the expected data; reading advances its position.
 	void Common::ActorData::LoadComponents(std::ifstream& ifs)
 	{
-		std::pair<size_t, Common::FTDS::String>&& pack = Common::FileIOHelper::BeginDataPackLoad(ifs, ChunkKey::COMPONENTS);
+		Common::FTDS::String components(ChunkKey::COMPONENTS);
+		std::pair<size_t, Common::FTDS::String> pack = Common::FileIOHelper::BeginDataPackLoad(ifs, components);
 		Components->Reserve(pack.first);
 
 		Common::FTDS::DynamicArray<Common::FTDS::HashMap<ComponentFactoryEntry>*> factories;
 		LoadImportedComponentFactories(factories);
 
-		for (size_t i = 0; i < pack.first; ++i)
+		Common::FTDS::DynamicArray<Common::FTDS::String> names;
+		Common::FileIOHelper::CopyChildDataPackNames(ifs, names);
+		for (size_t i = 0; i < names.GetSize(); ++i)
 		{
-			std::pair<size_t, Common::FTDS::String> compPack = Common::FileIOHelper::BeginDataPackLoad(ifs);
+			std::pair<size_t, Common::FTDS::String> compPack = Common::FileIOHelper::BeginDataPackLoad(ifs, names.At(i));
 
 			ComponentFactoryEntry createComponent = nullptr;
 			for (size_t moduleIndex = 0; moduleIndex < factories.GetSize(); ++moduleIndex)

@@ -168,13 +168,16 @@ namespace Core
 	void ChunkLoader::LoadActorsData(std::ifstream& ifs)
 	{
 		Scene*									  scene = SceneManager::GetInstance()->GetCurrentScene();
-		std::pair<size_t, Common::FTDS::String>&& pack	= Common::FileIOHelper::BeginDataPackLoad(ifs, ChunkKey::ACTOR_DATA);
-		std::vector<Actor*>						  actorBuf;
+		Common::FTDS::String actorDataKey(ChunkKey::ACTOR_DATA);
+		Common::FileIOHelper::BeginDataPackLoad(ifs, actorDataKey);
+		std::vector<Actor*> actorBuf;
 
-		for (size_t i = 0; i < pack.first; ++i)
+		Common::FTDS::DynamicArray<Common::FTDS::String> names;
+		Common::FileIOHelper::CopyChildDataPackNames(ifs, names);
+		for (size_t i = 0; i < names.GetSize(); ++i)
 		{
-			std::pair<size_t, Common::FTDS::String>&& actorData = Common::FileIOHelper::BeginDataPackLoad(ifs);
-			Actor* actor										= DBG_NEW Actor(Common::ChunkKey::ID::INVALID);
+			Common::FileIOHelper::BeginDataPackLoad(ifs, names.At(i));
+			Actor* actor = DBG_NEW Actor(Common::ChunkKey::ID::INVALID);
 			actor->LoadProperties(ifs);
 			actor->LoadComponents(ifs);
 			scene->AddActor(actor);

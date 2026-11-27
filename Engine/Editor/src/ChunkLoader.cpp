@@ -259,14 +259,17 @@ namespace Editor
 	void ChunkLoader::LoadActorsData(std::ifstream& ifs)
 	{
 		EditorScene*							  scene = EditorSceneManager::GetInstance()->GetEditorScene();
-		std::pair<size_t, Common::FTDS::String>&& pack	= Common::FileIOHelper::BeginDataPackLoad(ifs, Core::ChunkKey::ACTOR_DATA);
-		std::vector<Actor*>						  actorBuf;
+		Common::FTDS::String actorDataKey(Core::ChunkKey::ACTOR_DATA);
+		Common::FileIOHelper::BeginDataPackLoad(ifs, actorDataKey);
+		std::vector<Actor*> actorBuf;
 		ResetMaxActorID();
 
-		for (size_t i = 0; i < pack.first; ++i)
+		Common::FTDS::DynamicArray<Common::FTDS::String> names;
+		Common::FileIOHelper::CopyChildDataPackNames(ifs, names);
+		for (size_t i = 0; i < names.GetSize(); ++i)
 		{
-			std::pair<size_t, Common::FTDS::String>&& actorData = Common::FileIOHelper::BeginDataPackLoad(ifs);
-			Actor									  actor		= Actor(Common::ChunkKey::ID::INVALID);
+			Common::FileIOHelper::BeginDataPackLoad(ifs, names.At(i));
+			Actor actor = Actor(Common::ChunkKey::ID::INVALID);
 			actor.LoadProperties(ifs);
 			actor.LoadComponents(ifs);
 			Core::IActor* element = scene->AddEditorElement(&actor);

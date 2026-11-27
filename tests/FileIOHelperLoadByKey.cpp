@@ -666,6 +666,96 @@ static void AssertCopyWithoutPack()
 	Common::FileIOHelper::CopyChildDataPackNames(stream, names);
 }
 
+static void TestComponentList()
+{
+	const std::string path = TempPath("foxtrot-keyed-components.chunk");
+	WriteChunk(
+		path,
+		"Components<2>\n"
+		"\tBoxCollider2D<3>\n"
+		"\t\tScale[Vector2]\n"
+		"\t\t(2.000000,3.000000)\n"
+		"\t\tOffset[Vector2]\n"
+		"\t\t(4.000000,5.000000)\n"
+		"\t\tDebug[bool]\n"
+		"\t\ttrue\n"
+		"\tBoxCollider2D<3>\n"
+		"\t\tScale[Vector2]\n"
+		"\t\t(8.000000,9.000000)\n"
+		"\t\tOffset[Vector2]\n"
+		"\t\t(1.000000,1.000000)\n"
+		"\t\tDebug[bool]\n"
+		"\t\tfalse\n"
+		"Next<0>\n");
+
+	std::ifstream stream;
+	Open(path, stream);
+	Common::FTDS::String components("Components");
+	Common::FileIOHelper::BeginDataPackLoad(stream, components);
+	Common::FTDS::DynamicArray<Common::FTDS::String> names;
+	Common::FileIOHelper::CopyChildDataPackNames(stream, names);
+	Check(names.GetSize() == 2, "two component packs");
+	Check(names.At(0) == "BoxCollider2D" && names.At(1) == "BoxCollider2D", "duplicate component names stay in file order");
+
+	Common::FileIOHelper::BeginDataPackLoad(stream, names.At(0));
+	Math::FTVector2 firstScale;
+	Math::FTVector2 firstOffset;
+	bool firstDebug = false;
+	Common::FileIOHelper::LoadVector2(stream, firstScale);
+	Common::FileIOHelper::LoadVector2(stream, firstOffset);
+	Common::FileIOHelper::LoadBool(stream, firstDebug);
+
+	Common::FileIOHelper::BeginDataPackLoad(stream, names.At(1));
+	Math::FTVector2 secondScale;
+	Math::FTVector2 secondOffset;
+	bool secondDebug = true;
+	Common::FileIOHelper::LoadVector2(stream, secondScale);
+	Common::FileIOHelper::LoadVector2(stream, secondOffset);
+	Common::FileIOHelper::LoadBool(stream, secondDebug);
+
+	Common::FTDS::String next("Next");
+	Common::FileIOHelper::BeginDataPackLoad(stream, next);
+
+	Check(firstScale.x == 2.0f && firstScale.y == 3.0f, "first collider scale");
+	Check(firstOffset.x == 4.0f && firstOffset.y == 5.0f && firstDebug, "first collider offset and debug");
+	Check(secondScale.x == 8.0f && secondScale.y == 9.0f, "second collider scale");
+	Check(secondOffset.x == 1.0f && secondOffset.y == 1.0f && !secondDebug, "second collider is not the first");
+}
+
+static void TestActorPackNames()
+{
+	const std::string path = TempPath("foxtrot-keyed-actors.chunk");
+	WriteChunk(
+		path,
+		"Actor Data<2>\n"
+		"\tVillain<1>\n"
+		"\t\tID[int]\n"
+		"\t\t2\n"
+		"\tHero<1>\n"
+		"\t\tID[int]\n"
+		"\t\t1\n"
+		"Next<0>\n");
+
+	std::ifstream stream;
+	Open(path, stream);
+	Common::FTDS::String actorData("Actor Data");
+	Common::FileIOHelper::BeginDataPackLoad(stream, actorData);
+	Common::FTDS::DynamicArray<Common::FTDS::String> names;
+	Common::FileIOHelper::CopyChildDataPackNames(stream, names);
+	Check(names.GetSize() == 2, "actor pack count");
+	Check(names.At(0) == "Villain" && names.At(1) == "Hero", "actor packs keep file names");
+
+	int heroId = 0;
+	int villainId = 0;
+	Common::FileIOHelper::BeginDataPackLoad(stream, names.At(1));
+	Common::FileIOHelper::LoadInt(stream, "ID", heroId);
+	Common::FileIOHelper::BeginDataPackLoad(stream, names.At(0));
+	Common::FileIOHelper::LoadInt(stream, "ID", villainId);
+	Common::FTDS::String next("Next");
+	Common::FileIOHelper::BeginDataPackLoad(stream, next);
+	Check(heroId == 1 && villainId == 2, "actor packs open by the name stored in the file");
+}
+
 int main(int argc, char** argv)
 {
 	_set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
@@ -705,6 +795,8 @@ int main(int argc, char** argv)
 	TestRemainingScalars();
 	TestCameraSaveOrder();
 	TestActorSaveOrder();
+	TestComponentList();
+	TestActorPackNames();
 	ExpectAssert(argv[0], "missing");
 	ExpectAssert(argv[0], "type");
 	ExpectAssert(argv[0], "parent");

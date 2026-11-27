@@ -195,6 +195,27 @@ namespace Common
 				return this->mData[found];
 			}
 
+			/// @brief Removes the record stored for an integer identity.
+			/// @param key Integer, enum, or non-text pointer identifying the stored entry.
+			/// @note Deletes the record node only. A pointer value stays the caller's to free.
+			template <typename Key>
+			std::enable_if_t<IntegerIdentityKey<Key>::value> Erase(Key key)
+			{
+				if (this->Capacity() < 1 || mSize < 1)
+					return;
+
+				uint64_t identity = FTDS::IntegerIdentity(key);
+				size_t	 hashVal  = FTDS::HashFunction(identity, this->Capacity());
+				size_t	 vacant	  = 0;
+				size_t	 found	  = FindSlot(hashVal, vacant, [&](Record<TYPE>* rec) { return rec->Equal(identity); });
+				if (found >= this->Capacity())
+					return;
+
+				delete this->mData[found];
+				this->mData[found] = nullptr;
+				--mSize;
+			}
+
 			/// @brief Removes the element selected by the supplied index or key.
 			/// @param key Lookup key identifying the stored entry.
 			/// @note Releasing container storage does not implicitly delete objects held through raw pointer values.

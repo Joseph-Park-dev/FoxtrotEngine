@@ -98,6 +98,225 @@ static void TestCameraSaveOrder()
 	Check(target == "Hero" && swappedTarget == "Hero", "camera target survives reordered loads");
 }
 
+static bool SameVec(const Math::FTVector3& value, float x, float y, float z)
+{
+	return value.x == x && value.y == y && value.z == z;
+}
+
+static void LoadActorFields(
+	std::ifstream& stream,
+	bool transformFirst,
+	int& child0,
+	int& child1,
+	int& parentId,
+	bool& hasParent,
+	bool& active,
+	Common::FTDS::String& group,
+	int& drawOrder,
+	int& id,
+	Common::FTDS::String& name,
+	Math::FTVector3& localPos,
+	Math::FTVector3& worldRot)
+{
+	Common::FTDS::String properties("Actor Properties");
+	Common::FileIOHelper::BeginDataPackLoad(stream, properties);
+
+	Common::FTDS::String childPack("Child List");
+	const size_t childCount = Common::FileIOHelper::BeginDataPackLoad(stream, childPack).first;
+	Check(childCount == 2, "actor child count");
+	Common::FileIOHelper::LoadInt(stream, "0", child0);
+	Common::FileIOHelper::LoadInt(stream, "1", child1);
+
+	Common::FTDS::String parentKey("Parent");
+	Common::FTDS::String parentType;
+	Common::FileIOHelper::CopyUnconsumedFieldType(stream, parentKey, parentType);
+	hasParent = parentType.Equal("int");
+	if (hasParent)
+		Common::FileIOHelper::LoadInt(stream, parentKey, parentId);
+	else
+	{
+		Common::FTDS::String parentText;
+		Common::FileIOHelper::LoadBasicString(stream, parentKey, parentText);
+		hasParent = parentText.NotEqual("NULL OBJECT");
+	}
+
+	Common::FTDS::String transform("Transform");
+	auto loadTransform = [&]() {
+		Common::FileIOHelper::BeginDataPackLoad(stream, transform);
+		Common::FileIOHelper::LoadVector3(stream, "World Rotation", worldRot);
+		Common::FileIOHelper::LoadVector3(stream, "Local Position", localPos);
+		Math::FTVector3 unused;
+		Common::FileIOHelper::LoadVector3(stream, "Local Scale", unused);
+		Common::FileIOHelper::LoadVector3(stream, "Local Rotation", unused);
+		Common::FileIOHelper::LoadVector3(stream, "World Position", unused);
+		Common::FileIOHelper::LoadVector3(stream, "World Scale", unused);
+	};
+	auto loadSiblings = [&]() {
+		Common::FileIOHelper::LoadBasicString(stream, "Name", name);
+		Common::FileIOHelper::LoadInt(stream, "ID", id);
+		Common::FileIOHelper::LoadInt(stream, "Draw Order", drawOrder);
+		Common::FileIOHelper::LoadBasicString(stream, "Actor Group", group);
+		Common::FileIOHelper::LoadBool(stream, "State", active);
+	};
+
+	if (transformFirst)
+	{
+		loadTransform();
+		loadSiblings();
+	}
+	else
+	{
+		loadSiblings();
+		loadTransform();
+	}
+
+	Common::FTDS::String next("Next");
+	Common::FileIOHelper::BeginDataPackLoad(stream, next);
+}
+
+static void TestActorSaveOrder()
+{
+	const std::string path = TempPath("foxtrot-keyed-actor.chunk");
+	WriteChunk(
+		path,
+		"Actor Properties<8>\n"
+		"\tChild List<2>\n"
+		"\t\t1[int]\n"
+		"\t\t22\n"
+		"\t\t0[int]\n"
+		"\t\t11\n"
+		"\tParent[int]\n"
+		"\t7\n"
+		"\tState[bool]\n"
+		"\ttrue\n"
+		"\tActor Group[string]\n"
+		"\tENEMY\n"
+		"\tDraw Order[int]\n"
+		"\t3\n"
+		"\tTransform<6>\n"
+		"\t\tLocal Position[Vector3]\n"
+		"\t\t(1.000000,2.000000,3.000000)\n"
+		"\t\tLocal Scale[Vector3]\n"
+		"\t\t(4.000000,5.000000,6.000000)\n"
+		"\t\tLocal Rotation[Vector3]\n"
+		"\t\t(7.000000,8.000000,9.000000)\n"
+		"\t\tWorld Position[Vector3]\n"
+		"\t\t(10.000000,11.000000,12.000000)\n"
+		"\t\tWorld Scale[Vector3]\n"
+		"\t\t(13.000000,14.000000,15.000000)\n"
+		"\t\tWorld Rotation[Vector3]\n"
+		"\t\t(16.000000,17.000000,18.000000)\n"
+		"\tID[int]\n"
+		"\t42\n"
+		"\tName[string]\n"
+		"\tHero\n"
+		"Next<0>\n");
+
+	int child0 = 0;
+	int child1 = 0;
+	int parentId = 0;
+	bool hasParent = false;
+	bool active = false;
+	Common::FTDS::String group;
+	int drawOrder = 0;
+	int id = 0;
+	Common::FTDS::String name;
+	Math::FTVector3 localPos;
+	Math::FTVector3 worldRot;
+
+	std::ifstream transformFirst;
+	Open(path, transformFirst);
+	LoadActorFields(transformFirst, true, child0, child1, parentId, hasParent, active, group, drawOrder, id, name, localPos, worldRot);
+
+	Check(child0 == 11 && child1 == 22, "child ids follow saved keys, not file order");
+	Check(hasParent && parentId == 7, "int parent id");
+	Check(active, "actor active state");
+	Check(group == "ENEMY", "actor group");
+	Check(drawOrder == 3, "draw order");
+	Check(id == 42, "actor id");
+	Check(name == "Hero", "actor name");
+	Check(SameVec(localPos, 1.0f, 2.0f, 3.0f), "local position after transform is loaded first");
+	Check(SameVec(worldRot, 16.0f, 17.0f, 18.0f), "world rotation after transform is loaded first");
+
+	child0 = child1 = parentId = drawOrder = id = 0;
+	hasParent = active = false;
+	group = Common::FTDS::String();
+	name = Common::FTDS::String();
+	std::ifstream fieldsFirst;
+	Open(path, fieldsFirst);
+	LoadActorFields(fieldsFirst, false, child0, child1, parentId, hasParent, active, group, drawOrder, id, name, localPos, worldRot);
+	Check(child0 == 11 && child1 == 22 && parentId == 7 && id == 42, "actor fields survive transform loaded last");
+	Check(name == "Hero" && group == "ENEMY" && active && drawOrder == 3, "sibling fields survive transform loaded last");
+
+	const std::string nullParentPath = TempPath("foxtrot-keyed-actor-null-parent.chunk");
+	WriteChunk(
+		nullParentPath,
+		"Actor Properties<8>\n"
+		"\tChild List<0>\n"
+		"\tParent[string]\n"
+		"\tNULL OBJECT\n"
+		"\tState[bool]\n"
+		"\tfalse\n"
+		"\tActor Group[string]\n"
+		"\tDEFAULT\n"
+		"\tDraw Order[int]\n"
+		"\t1\n"
+		"\tTransform<6>\n"
+		"\t\tLocal Position[Vector3]\n"
+		"\t\t(0,0,0)\n"
+		"\t\tLocal Scale[Vector3]\n"
+		"\t\t(1,1,1)\n"
+		"\t\tLocal Rotation[Vector3]\n"
+		"\t\t(0,0,0)\n"
+		"\t\tWorld Position[Vector3]\n"
+		"\t\t(0,0,0)\n"
+		"\t\tWorld Scale[Vector3]\n"
+		"\t\t(1,1,1)\n"
+		"\t\tWorld Rotation[Vector3]\n"
+		"\t\t(0,0,0)\n"
+		"\tID[int]\n"
+		"\t9\n"
+		"\tName[string]\n"
+		"\tOrphan\n"
+		"Next<0>\n");
+
+	std::ifstream orphan;
+	Open(nullParentPath, orphan);
+	Common::FTDS::String properties("Actor Properties");
+	Common::FileIOHelper::BeginDataPackLoad(orphan, properties);
+	Common::FTDS::String childPack("Child List");
+	const size_t childCount = Common::FileIOHelper::BeginDataPackLoad(orphan, childPack).first;
+	Check(childCount == 0, "empty child list");
+	Common::FTDS::String parentType;
+	Common::FileIOHelper::CopyUnconsumedFieldType(orphan, "Parent", parentType);
+	Common::FTDS::String parentText;
+	Common::FileIOHelper::LoadBasicString(orphan, "Parent", parentText);
+	Check(parentType.Equal("string") && parentText.Equal("NULL OBJECT"), "missing parent stays NULL OBJECT");
+	Common::FTDS::String transform("Transform");
+	Common::FileIOHelper::BeginDataPackLoad(orphan, transform);
+	Math::FTVector3 origin;
+	Common::FileIOHelper::LoadVector3(orphan, "World Rotation", origin);
+	Common::FileIOHelper::LoadVector3(orphan, "World Scale", origin);
+	Common::FileIOHelper::LoadVector3(orphan, "World Position", origin);
+	Common::FileIOHelper::LoadVector3(orphan, "Local Rotation", origin);
+	Common::FileIOHelper::LoadVector3(orphan, "Local Scale", origin);
+	Common::FileIOHelper::LoadVector3(orphan, "Local Position", origin);
+	bool activeOrphan = true;
+	Common::FTDS::String orphanGroup;
+	int orphanDraw = 0;
+	int orphanId = 0;
+	Common::FTDS::String orphanName;
+	Common::FileIOHelper::LoadBool(orphan, "State", activeOrphan);
+	Common::FileIOHelper::LoadBasicString(orphan, "Actor Group", orphanGroup);
+	Common::FileIOHelper::LoadInt(orphan, "Draw Order", orphanDraw);
+	Common::FileIOHelper::LoadInt(orphan, "ID", orphanId);
+	Common::FileIOHelper::LoadBasicString(orphan, "Name", orphanName);
+	Common::FTDS::String next("Next");
+	Common::FileIOHelper::BeginDataPackLoad(orphan, next);
+	Check(!activeOrphan && orphanDraw == 1 && orphanId == 9, "null-parent actor scalars");
+	Check(orphanName == "Orphan" && orphanGroup == "DEFAULT", "null-parent actor name and group");
+}
+
 static void ExpectAssert(const char* exe, const char* mode)
 {
 	std::string command = std::string("\"") + exe + "\" " + mode;
@@ -485,6 +704,7 @@ int main(int argc, char** argv)
 	TestEmptyPackPops();
 	TestRemainingScalars();
 	TestCameraSaveOrder();
+	TestActorSaveOrder();
 	ExpectAssert(argv[0], "missing");
 	ExpectAssert(argv[0], "type");
 	ExpectAssert(argv[0], "parent");

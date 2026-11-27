@@ -146,6 +146,12 @@ namespace Common
 		/// @param names Cleared, then filled with those names. Duplicates are kept. The packs are not consumed.
 		/// @note Asserts when that stream has no open pack.
 		FT_CORE_API static void CopyChildDataPackNames(std::ifstream& ifs, Common::FTDS::DynamicArray<Common::FTDS::String>& names);
+		/// @brief Copies the [type] of the first unconsumed direct field with this key.
+		/// @param ifs Stream whose current pack is searched. A missing key asserts on that pack.
+		/// @param key Field key written by the matching Save call.
+		/// @param typeName Receives the type text, such as int or string. The field stays unconsumed.
+		/// @note Parent is saved as int when an actor has a parent and as string NULL OBJECT otherwise.
+		FT_CORE_API static void CopyUnconsumedFieldType(std::ifstream& ifs, const Common::FTDS::String& key, Common::FTDS::String& typeName);
 
 		// template <typename RESOURCE>
 		// static  void LoadResource(std::ifstream& ifs, RESOURCE*& res, Common::FTDS::HashMap<RESOURCE*>* map)

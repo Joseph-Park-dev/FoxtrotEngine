@@ -682,6 +682,33 @@ namespace Common
 		}
 	}
 
+	/// @brief Copies the [type] of the first unconsumed direct field with this key.
+	/// @param ifs Stream whose current pack is searched. A missing key asserts on that pack.
+	/// @param key Field key written by the matching Save call.
+	/// @param typeName Receives the type text, such as int or string. The field stays unconsumed.
+	void FileIOHelper::CopyUnconsumedFieldType(std::ifstream& ifs, const Common::FTDS::String& key, Common::FTDS::String& typeName)
+	{
+		StreamPacks* state = FindPacks(ifs);
+		const bool open = state && !state->Stack.empty();
+		assert(open);
+		if (!open)
+			return;
+
+		Pack* current = state->Stack.back();
+		for (const PackEntry& entry : current->Entries)
+		{
+			if (entry.Consumed || entry.IsPack)
+				continue;
+			if (!(entry.Key == key))
+				continue;
+
+			typeName.Assign(entry.TypeName);
+			return;
+		}
+
+		assert(false);
+	}
+
 	/// @brief Extracts a vector3 value from a serialized text line.
 	/// @param line Text line to parse or modify.
 	/// @param arg Receives the parsed value.

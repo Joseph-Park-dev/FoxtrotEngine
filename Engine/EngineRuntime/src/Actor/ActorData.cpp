@@ -130,7 +130,8 @@ namespace
 		if (!read || !line.Contains(Common::ChunkKey::ACTOR_PROPERTIES))
 			return;
 
-		Common::FileIOHelper::BeginDataPackLoad(ifs, Common::ChunkKey::ACTOR_PROPERTIES);
+		Common::FTDS::String properties(Common::ChunkKey::ACTOR_PROPERTIES);
+		Common::FileIOHelper::BeginDataPackLoad(ifs, properties);
 	}
 } // namespace
 
@@ -486,25 +487,19 @@ namespace Common
 	{
 		ConsumeActorPropertiesHeader(ifs);
 
-		// Load Actor state
-		Common::FileIOHelper::LoadBool(ifs, IsActive);
-
-		// Load Actor group
-		Common::FTDS::String actorGroupStr;
-		Common::FileIOHelper::LoadBasicString(ifs, actorGroupStr);
-		ActorGroup = ActorGroupUtil::GetActorGroup(actorGroupStr);
-
-		// Load Actor draw order
-		Common::FileIOHelper::LoadInt(ifs, DrawOrder);
-
-		// Load Transform
+		// Transform is a child pack. Reading it before the sibling fields still
+		// assigns each saved value, because those fields are consumed by key.
 		Transform->LoadProperties(ifs);
 
-		// Load int
-		Common::FileIOHelper::LoadInt(ifs, ID);
+		Common::FileIOHelper::LoadBool(ifs, ChunkKey::STATE, IsActive);
 
-		// Load Actor name
-		Common::FileIOHelper::LoadBasicString(ifs, Name);
+		Common::FTDS::String actorGroupStr;
+		Common::FileIOHelper::LoadBasicString(ifs, ChunkKey::ACTOR_GROUP, actorGroupStr);
+		ActorGroup = ActorGroupUtil::GetActorGroup(actorGroupStr);
+
+		Common::FileIOHelper::LoadInt(ifs, ChunkKey::DRAW_ORDER, DrawOrder);
+		Common::FileIOHelper::LoadInt(ifs, ChunkKey::ID::ID, ID);
+		Common::FileIOHelper::LoadBasicString(ifs, ChunkKey::NAME, Name);
 	}
 
 	/// @brief Restores actor components through the available plugin factories.

@@ -69,9 +69,14 @@ namespace
 		{
 			try
 			{
-				std::pair<size_t, Common::FTDS::String> pack = Common::FileIOHelper::BeginDataPackLoad(dllList);
-				// BeginDataPackLoad returns NULL OBJECT when the first line has no data-pack marker.
-				if (pack.second.Equal(Common::ChunkKey::NullVal::NULL_OBJECT))
+				const std::streampos pos = dllList.tellg();
+				Common::FTDS::String header;
+				const bool read = Common::FileIOHelper::GetLine(dllList, header);
+				dllList.clear();
+				dllList.seekg(pos);
+				// A file whose first line is not a pack header is rewound here, outside FileIOHelper.
+				const bool packHeader = read && header.RFind("<") != -1;
+				if (!packHeader)
 				{
 					dllList.clear();
 					dllList.seekg(0, std::ios::beg);
@@ -91,10 +96,13 @@ namespace
 				}
 				else
 				{
+					Common::FTDS::String pack("DLL List");
+					std::pair<size_t, Common::FTDS::String> opened = Common::FileIOHelper::BeginDataPackLoad(dllList, pack);
 					Common::FTDS::String dll;
-					for (size_t i = 0; i < pack.first; ++i)
+					Common::FTDS::String key("DLL");
+					for (size_t i = 0; i < opened.first; ++i)
 					{
-						Common::FileIOHelper::LoadBasicString(dllList, dll);
+						Common::FileIOHelper::LoadBasicString(dllList, key, dll);
 						query(dll);
 						dll.Clear();
 					}

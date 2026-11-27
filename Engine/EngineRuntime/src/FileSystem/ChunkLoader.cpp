@@ -294,8 +294,9 @@ namespace Core
 	{
 		// Load number of Actors
 		int maxActor = 0;
-		Common::FileIOHelper::BeginDataPackLoad(ifs, ChunkKey::CHUNK_DATA);
-		Common::FileIOHelper::LoadInt(ifs, maxActor);
+		Common::FTDS::String pack(ChunkKey::CHUNK_DATA);
+		Common::FileIOHelper::BeginDataPackLoad(ifs, pack);
+		Common::FileIOHelper::LoadInt(ifs, ChunkKey::ACTOR_COUNT, maxActor);
 
 		Scene* scene = SceneManager::GetInstance()->GetCurrentScene();
 		scene->Actors()->Reserve(maxActor);

@@ -19,6 +19,6 @@ namespace Common
 	void ComponentData::LoadProperties(std::ifstream& ifs)
 	{
 		// Common::FileIOHelper::LoadInt(ifs, UpdateOrder);
-		Common::FileIOHelper::LoadBool(ifs, IsActive);
+		Common::FileIOHelper::LoadBool(ifs, Common::ChunkKey::IS_ACTIVE, IsActive);
 	}
 } // namespace Common

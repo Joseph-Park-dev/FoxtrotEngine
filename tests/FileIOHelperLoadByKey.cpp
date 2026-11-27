@@ -808,6 +808,95 @@ static void TestResourceFields()
 	Common::FileIOHelper::BeginDataPackLoad(stream, next);
 }
 
+static void LoadBehavior(std::ifstream& stream, bool activeFirst, int& updateOrder, bool& active)
+{
+	Common::FTDS::String pack("Behavior");
+	Common::FileIOHelper::BeginDataPackLoad(stream, pack);
+	if (activeFirst)
+	{
+		Common::FileIOHelper::LoadBool(stream, "Is Active", active);
+		Common::FileIOHelper::LoadInt(stream, "UpdateOrder", updateOrder);
+		return;
+	}
+
+	Common::FileIOHelper::LoadInt(stream, "UpdateOrder", updateOrder);
+	Common::FileIOHelper::LoadBool(stream, "Is Active", active);
+}
+
+// FTBehavior::SaveProperties writes Is Active, then UpdateOrder. The file stores that pair in reverse.
+static void TestBehaviorSaveOrder()
+{
+	const std::string path = TempPath("foxtrot-keyed-behavior.chunk");
+	{
+		std::ofstream out(path.c_str(), std::ios::binary);
+		Common::FileIOHelper::BeginDataPackSave(out, "Behavior");
+		Common::FileIOHelper::SaveBool(out, "Is Active", false);
+		Common::FileIOHelper::SaveInt(out, "UpdateOrder", 7);
+		Common::FileIOHelper::EndDataPackSave(out, "Behavior");
+		Common::FileIOHelper::SaveBufferToFile(out);
+	}
+
+	int updateOrder = 0;
+	bool active = true;
+	std::ifstream fileOrder;
+	Open(path, fileOrder);
+	LoadBehavior(fileOrder, false, updateOrder, active);
+	Check(updateOrder == 7 && !active, "behavior fields in file order");
+
+	updateOrder = 0;
+	active = true;
+	std::ifstream saveOrder;
+	Open(path, saveOrder);
+	LoadBehavior(saveOrder, true, updateOrder, active);
+	Check(updateOrder == 7 && !active, "behavior fields reordered against save keys");
+}
+
+static void TestChunkDataSaveOrder()
+{
+	const std::string path = TempPath("foxtrot-keyed-chunk-data.chunk");
+	{
+		std::ofstream out(path.c_str(), std::ios::binary);
+		Common::FileIOHelper::BeginDataPackSave(out, "Chunk Data");
+		Common::FileIOHelper::SaveInt(out, "Actor Count", 42);
+		Common::FileIOHelper::EndDataPackSave(out, "Chunk Data");
+		Common::FileIOHelper::SaveBufferToFile(out);
+	}
+
+	std::ifstream stream;
+	Open(path, stream);
+	Common::FTDS::String pack("Chunk Data");
+	Common::FileIOHelper::BeginDataPackLoad(stream, pack);
+	int maxActor = 0;
+	Common::FileIOHelper::LoadInt(stream, "Actor Count", maxActor);
+	Check(maxActor == 42, "actor count follows its save key");
+}
+
+static void TestChunkListKeys()
+{
+	const std::string path = TempPath("foxtrot-keyed-chunk-list.chunk");
+	WriteChunk(
+		path,
+		"Game Data<1>\n"
+		"\tChunk List<2>\n"
+		"\t\t1[string]\n"
+		"\t\tCave\n"
+		"\t\t0[string]\n"
+		"\t\tTown\n");
+
+	std::ifstream stream;
+	Open(path, stream);
+	Common::FileIOHelper::BeginDataPackLoad(stream, "Game Data");
+	Common::FTDS::String chunkList("Chunk List");
+	const size_t count = Common::FileIOHelper::BeginDataPackLoad(stream, chunkList).first;
+	Check(count == 2, "chunk list count");
+
+	Common::FTDS::String first;
+	Common::FTDS::String second;
+	Common::FileIOHelper::LoadBasicString(stream, "0", first);
+	Common::FileIOHelper::LoadBasicString(stream, "1", second);
+	Check(first == "Town" && second == "Cave", "chunk titles follow their keys, not file order");
+}
+
 int main(int argc, char** argv)
 {
 	_set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
@@ -850,6 +939,9 @@ int main(int argc, char** argv)
 	TestComponentList();
 	TestActorPackNames();
 	TestResourceFields();
+	TestBehaviorSaveOrder();
+	TestChunkDataSaveOrder();
+	TestChunkListKeys();
 	ExpectAssert(argv[0], "missing");
 	ExpectAssert(argv[0], "type");
 	ExpectAssert(argv[0], "parent");

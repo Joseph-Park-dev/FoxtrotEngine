@@ -87,8 +87,8 @@ namespace Core
 	/// @param ifs Input stream positioned at the expected data; reading advances its position.
 	void FTBehavior::LoadProperties(std::ifstream& ifs)
 	{
-		Common::FileIOHelper::LoadInt(ifs, mUpdateOrder);
-		Common::FileIOHelper::LoadBool(ifs, mIsActive);
+		Common::FileIOHelper::LoadInt(ifs, Common::ChunkKey::UPDATE_ORDER, mUpdateOrder);
+		Common::FileIOHelper::LoadBool(ifs, Common::ChunkKey::IS_ACTIVE, mIsActive);
 	}
 
 	/// @brief Returns the name used by this behavior.

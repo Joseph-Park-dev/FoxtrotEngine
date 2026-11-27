@@ -47,11 +47,18 @@ namespace Core
 
 		Common::FileIOHelper::BeginDataPackLoad(ifs, GameData::TITLE);
 
-		std::pair<size_t, Common::FTDS::String> chunkListPack = Common::FileIOHelper::BeginDataPackLoad(ifs, GameData::CHUNK_LIST);
+		Common::FTDS::String chunkList(GameData::CHUNK_LIST);
+		std::pair<size_t, Common::FTDS::String> chunkListPack = Common::FileIOHelper::BeginDataPackLoad(ifs, chunkList);
 		for (size_t i = 0; i < chunkListPack.first; ++i)
 		{
+			bool				 isPack = false;
+			Common::FTDS::String key;
+			Common::FTDS::String typeName;
+			if (!Common::FileIOHelper::CopyUnconsumedEntry(ifs, 0, isPack, key, typeName) || isPack)
+				break;
+
 			Common::FTDS::String* chunkTitle = DBG_NEW Common::FTDS::String;
-			Common::FileIOHelper::LoadBasicString(ifs, *chunkTitle);
+			Common::FileIOHelper::LoadBasicString(ifs, key, *chunkTitle);
 			SceneManager::GetInstance()->ChunkList()->PushBack(chunkTitle);
 		}
 		DirectoryHelper::GetInstance()->SetProjectPath(std::filesystem::absolute("./").string().c_str());

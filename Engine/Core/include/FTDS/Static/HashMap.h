@@ -4,7 +4,9 @@
 #include "FTDS/Static/Record.h"
 #include "FTDS/Static/FTString.h"
 #include "Debugging/DebugFuncs.h"
-#include "FTMath.h"
+
+#include <cstdint>
+#include <type_traits>
 
 namespace Common
 {
@@ -29,6 +31,35 @@ namespace Common
 			return hash;
 		}
 
+		/// @brief Computes a 64-bit FNV-1a hash of an integer's bytes (little-endian order).
+		/// @param value Integer to hash. Its width (sizeof(T)) is part of the hash.
+		/// @param seed Starting state; pass a previous hash to chain multiple values.
+		/// @return 64-bit FNV-1a hash value.
+		template <typename T, std::enable_if_t<std::is_integral_v<T>, int> = 0>
+		uint64_t GenerateHash_fnv1a_64(T value, uint64_t seed = 0xcbf29ce484222325)
+		{
+			const uint64_t FNV_PRIME = 0x100000001b3;
+
+			const uint64_t v	= static_cast<uint64_t>(value);
+			uint64_t	   hash = seed;
+
+			for (size_t i = 0; i < sizeof(T); ++i)
+			{
+				hash ^= static_cast<uint8_t>((v >> (i * 8)) & 0xFF); // low byte first
+				hash *= FNV_PRIME;
+			}
+
+			return hash;
+		}
+
+		/// @brief Computes a 64-bit FNV-1a hash of a Common::FTDS::String.
+		/// @param str Text used by the operation.
+		/// @return 64-bit FNV-1a hash value.
+		inline uint64_t GenerateHash_fnv1a_64(const Common::FTDS::String& str)
+		{
+			return GenerateHash_fnv1a_64(str.C_Str());
+		}
+
 		// Simple HashFunction using modular operator.
 		/// @brief Maps a string hash into the available table slots.
 		/// @param key Lookup key identifying the stored entry.
@@ -40,155 +71,183 @@ namespace Common
 			return GenerateHash_fnv1a_64(key) % arrSize;
 		}
 
-		// Sum the ASCII code numbers from the alphabets of the key.
-		/// @brief Computes a numeric key from the character codes in the supplied text.
-		/// @param key Lookup key identifying the stored entry.
-		/// @return A numeric key from the character codes in the supplied text.
-		inline size_t Transform(const char* key)
+		/// @brief Maps an integer identity into the available table slots.
+		/// @param key Integer identity identifying the stored entry.
+		/// @param arrSize Number of available hash-table slots; must be nonzero.
+		/// @return Slot index in [0, arrSize).
+		/// @pre arrSize must be nonzero.
+		inline size_t HashFunction(uint64_t key, size_t arrSize)
 		{
-			size_t number = 0;
-			while (*key)
-				number += (*key++);
-			return number;
+			return static_cast<size_t>(GenerateHash_fnv1a_64(key) % arrSize);
 		}
 	} // namespace FTDS
 
 	namespace FTDS
 	{
-		template <typename TYPE>
-		class HashMap : public FTDS::Array<FTDS::Record<TYPE>*>
+		template <typename KEY, typename VALUE>
+		class HashMap : public FTDS::Array<FTDS::Record<KEY, VALUE>*>
 		{
 		public:
-			/// @brief Adds a keyed or positioned element to the container.
+			/// @brief Adds a keyed element to the container.
 			/// @param key Lookup key identifying the stored entry.
 			/// @param value Value to assign, insert, or process.
-			void Insert(int key, TYPE value)
+			/// @note A second insert of the same key replaces the stored value.
+			void Insert(const KEY& key, VALUE value)
 			{
-				Common::FTDS::String conv;
-				ToString(conv, key);
-				this->Insert(conv, value);
-			}
-
-			/// @brief Adds a keyed or positioned element to the container.
-			/// @param key Lookup key identifying the stored entry.
-			/// @param value Value to assign, insert, or process.
-			void Insert(Common::FTDS::String key, TYPE value)
-			{
-				// HashChainMap uses FTDS::Array,
-				// the number of slots will not be dynamic,
-				// whereas the linked list inside a slot will be.
 				assert(0 < this->Capacity());
 
-				// Get Hash Value from HashFuntion()
-				size_t hashVal = FTDS::HashFunction(key.C_Str(), this->Capacity());
+				const size_t capacity = this->mCapacity;
+				const size_t mask	  = capacity - 1;
+				size_t		 index	  = this->Home(FTDS::GenerateHash_fnv1a_64(key));
 
-				Record<TYPE>* node = DBG_NEW Record<TYPE>(key, value);
-				if (this->mData[hashVal])
+				for (size_t n = 0; n < capacity; ++n)
 				{
-					size_t pow2 = Math::NextPowerOf2(static_cast<int>(this->Capacity()));
-					// Perform Quadratic probing
-					for (size_t i = 1; i <= pow2; ++i)
+					if (this->mData[index] == nullptr)
 					{
-						size_t qIndex = (hashVal + (i + i * i) / 2) % pow2;
-
-						if (qIndex >= this->Capacity())
-							continue;
-
-						if (this->mData[qIndex] == nullptr)
-						{
-							hashVal = qIndex;
-							break;
-						}
+						this->mData[index] = DBG_NEW Record<KEY, VALUE>(key, value);
+						++mSize;
+						return;
 					}
+					if (this->mData[index]->Equal(key))
+					{
+						this->mData[index]->Value() = value;
+						return;
+					}
+					index = (index + 1) & mask;
 				}
-				if (this->mData[hashVal])
-				{
-					Common::Debug::LogError(__LINE__, __FILE__, "HashMap is full");
-					delete node;
-					node = nullptr;
+
+				Common::Debug::LogError(__LINE__, __FILE__, "HashMap is full");
+			}
+
+			/// @brief Adds a string-keyed element to the container from a C-string.
+			/// @param key Lookup key identifying the stored entry.
+			/// @param value Value to assign, insert, or process.
+			/// @note A second insert of the same text replaces the stored value.
+			template <typename K = KEY, std::enable_if_t<std::is_same_v<K, Common::FTDS::String>, int> = 0>
+			void Insert(const char* key, VALUE value)
+			{
+				assert(0 < this->Capacity());
+				if (!key)
 					return;
+
+				const size_t capacity = this->mCapacity;
+				const size_t mask	  = capacity - 1;
+				size_t		 index	  = this->Home(FTDS::GenerateHash_fnv1a_64(key));
+
+				for (size_t n = 0; n < capacity; ++n)
+				{
+					if (this->mData[index] == nullptr)
+					{
+						this->mData[index] = DBG_NEW Record<KEY, VALUE>(key, value);
+						++mSize;
+						return;
+					}
+					if (this->mData[index]->Equal(key))
+					{
+						this->mData[index]->Value() = value;
+						return;
+					}
+					index = (index + 1) & mask;
 				}
-				this->mData[hashVal] = node;
-				++mSize;
+
+				Common::Debug::LogError(__LINE__, __FILE__, "HashMap is full");
 			}
 
-			/// @brief Retrieves the element or record selected by an index or key.
+			/// @brief Retrieves the record selected by the supplied key.
 			/// @param key Lookup key identifying the stored entry.
 			/// @return Borrowed record for the key, or nullptr when the lookup fails.
-			FTDS::Record<TYPE>* At(const int key)
+			FTDS::Record<KEY, VALUE>* At(const KEY& key)
 			{
-				Common::FTDS::String conv;
-				ToString(conv, key);
-				return this->At(conv);
-			}
-
-			/// @brief Retrieves the element or record selected by an index or key.
-			/// @param key Lookup key identifying the stored entry.
-			/// @return Borrowed record for the key, or nullptr when the lookup fails.
-			FTDS::Record<TYPE>* At(const Common::FTDS::String&& key)
-			{
-				return this->At(key.C_Str());
-			}
-
-			/// @brief Retrieves the element or record selected by an index or key.
-			/// @param key Lookup key identifying the stored entry.
-			/// @return Borrowed record for the key, or nullptr when the lookup fails.
-			FTDS::Record<TYPE>* At(const Common::FTDS::String& key)
-			{
-				return this->At(key.C_Str());
-			}
-
-			/// @brief Retrieves the element or record selected by an index or key.
-			/// @param key Lookup key identifying the stored entry.
-			/// @return Borrowed record for the key, or nullptr when the lookup fails.
-			FTDS::Record<TYPE>* At(const char*&& key)
-			{
-				if (!key || this->Capacity() < 1)
+				if (this->Capacity() < 1)
 					return nullptr;
 
-				// Get Hash Value from HashFuntion()
-				size_t hashVal = FTDS::HashFunction(key, this->Capacity());
+				const size_t capacity = this->mCapacity;
+				const size_t mask	  = capacity - 1;
+				size_t		 index	  = this->Home(FTDS::GenerateHash_fnv1a_64(key));
 
-				FTDS::Record<TYPE>* rec = this->mData[hashVal];
-				if (rec)
-					if (rec->Equal(key))
-						return rec;
-
-				size_t pow2 = Math::NextPowerOf2(static_cast<int>(this->Capacity()));
-				// Perform Quadratic probing
-				for (size_t i = 1; i <= pow2; ++i)
+				for (size_t n = 0; n < capacity; ++n)
 				{
-					size_t qIndex = (hashVal + (i + i * i) / 2) % pow2;
-
-					if (qIndex >= this->Capacity())
-						continue;
-
-					rec = this->mData[qIndex];
-					if (rec)
-						if (rec->Equal(key))
-							return rec;
+					if (this->mData[index] == nullptr)
+						return nullptr;
+					if (this->mData[index]->Equal(key))
+						return this->mData[index];
+					index = (index + 1) & mask;
 				}
 				return nullptr;
 			}
 
-			/// @brief Removes the element selected by the supplied index or key.
+			/// @brief Retrieves the record selected by the supplied C-string key.
+			/// @param key Lookup key identifying the stored entry.
+			/// @return Borrowed record for the key, or nullptr when the lookup fails.
+			template <typename K = KEY, std::enable_if_t<std::is_same_v<K, Common::FTDS::String>, int> = 0>
+			FTDS::Record<KEY, VALUE>* At(const char* key)
+			{
+				if (!key || this->Capacity() < 1)
+					return nullptr;
+
+				const size_t capacity = this->mCapacity;
+				const size_t mask	  = capacity - 1;
+				size_t		 index	  = this->Home(FTDS::GenerateHash_fnv1a_64(key));
+
+				for (size_t n = 0; n < capacity; ++n)
+				{
+					if (this->mData[index] == nullptr)
+						return nullptr;
+					if (this->mData[index]->Equal(key))
+						return this->mData[index];
+					index = (index + 1) & mask;
+				}
+				return nullptr;
+			}
+
+			/// @brief Removes the record selected by the supplied key.
 			/// @param key Lookup key identifying the stored entry.
 			/// @note Releasing container storage does not implicitly delete objects held through raw pointer values.
+			void Erase(const KEY& key)
+			{
+				if (this->Capacity() < 1 || mSize < 1)
+					return;
+
+				const size_t capacity = this->mCapacity;
+				const size_t mask	  = capacity - 1;
+				size_t		 index	  = this->Home(FTDS::GenerateHash_fnv1a_64(key));
+
+				for (size_t n = 0; n < capacity; ++n)
+				{
+					if (this->mData[index] == nullptr)
+						return;
+					if (this->mData[index]->Equal(key))
+					{
+						this->RemoveAt(index);
+						return;
+					}
+					index = (index + 1) & mask;
+				}
+			}
+
+			/// @brief Removes the record selected by the supplied C-string key.
+			/// @param key Lookup key identifying the stored entry.
+			/// @note Releasing container storage does not implicitly delete objects held through raw pointer values.
+			template <typename K = KEY, std::enable_if_t<std::is_same_v<K, Common::FTDS::String>, int> = 0>
 			void Erase(const char* key)
 			{
 				if (!key || this->Capacity() < 1 || mSize < 1)
 					return;
 
-				for (size_t i = 0; i < this->Capacity(); ++i)
-				{
-					Record<TYPE>* node = this->mData[i];
-					if (!node || !node->Equal(key))
-						continue;
+				const size_t capacity = this->mCapacity;
+				const size_t mask	  = capacity - 1;
+				size_t		 index	  = this->Home(FTDS::GenerateHash_fnv1a_64(key));
 
-					delete node;
-					this->mData[i] = nullptr;
-					--mSize;
-					return;
+				for (size_t n = 0; n < capacity; ++n)
+				{
+					if (this->mData[index] == nullptr)
+						return;
+					if (this->mData[index]->Equal(key))
+					{
+						this->RemoveAt(index);
+						return;
+					}
+					index = (index + 1) & mask;
 				}
 			}
 
@@ -205,9 +264,7 @@ namespace Common
 				for (size_t i = 0; i < this->Capacity(); ++i)
 				{
 					if (this->mData[i])
-					{
 						unaryOp(this->mData[i]);
-					}
 				}
 			}
 
@@ -222,11 +279,8 @@ namespace Common
 
 				for (size_t i = 0; i < this->Capacity(); ++i)
 				{
-					if (this->mData)
-					{
-						if (this->mData[i])
-							unaryOp(this->mData[i]->Value());
-					}
+					if (this->mData[i])
+						unaryOp(this->mData[i]->Value());
 				}
 			}
 
@@ -235,15 +289,14 @@ namespace Common
 			/// @note Releasing container storage does not implicitly delete objects held through raw pointer values.
 			void Clear() override
 			{
-				if (mSize < 1)
+				if (this->Capacity() < 1)
 					return;
-				IterateAllNodes([&](Record<TYPE>*& node) {
-					if (node)
-					{
-						delete node;
-						node = nullptr;
-					}
-				});
+
+				for (size_t i = 0; i < this->Capacity(); ++i)
+				{
+					delete this->mData[i];
+					this->mData[i] = nullptr;
+				}
 				mSize = 0;
 			}
 
@@ -253,15 +306,15 @@ namespace Common
 			const size_t& GetSize() { return mSize; }
 			/// @brief Tests whether the container has no logical elements.
 			/// @return True when the container has no logical elements; otherwise false.
-			bool		  IsEmpty() const { return mSize == 0; }
+			bool IsEmpty() const { return mSize == 0; }
 			/// @brief Tests whether occupied storage has reached the capacity.
 			/// @return True when occupied storage has reached the capacity; otherwise false.
-			bool		  IsFull() const { return this->mCapacity <= mSize; }
+			bool IsFull() const { return this->mCapacity <= mSize; }
 
 		public:
 			/// @brief Initializes an empty keyed record table.
 			HashMap()
-				: FTDS::Array<Record<TYPE>*>()
+				: FTDS::Array<Record<KEY, VALUE>*>()
 				, mSize(0)
 			{
 			}
@@ -269,9 +322,11 @@ namespace Common
 			/// @brief Initializes an empty keyed record table.
 			/// @param capacity Initial number of element slots to allocate.
 			HashMap(size_t capacity)
-				: FTDS::Array<Record<TYPE>*>(capacity)
+				: FTDS::Array<Record<KEY, VALUE>*>()
 				, mSize(0)
 			{
+				if (0 < capacity)
+					this->Reserve(capacity);
 			}
 
 			// Auto deletion of the RecordNodes inside each slot.
@@ -281,23 +336,102 @@ namespace Common
 				Clear();
 			}
 
-			HashMap(std::initializer_list<std::pair<const char*, TYPE>> entries)
-				: FTDS::Array<Record<TYPE>*>(entries.size())
+			HashMap(std::initializer_list<std::pair<KEY, VALUE>> entries)
+				: FTDS::Array<Record<KEY, VALUE>*>()
 				, mSize(0)
 			{
+				if (0 < entries.size())
+					this->Reserve(entries.size());
 				for (const auto& entry : entries)
 					Insert(entry.first, entry.second);
 			}
 
+			template <typename K = KEY, std::enable_if_t<std::is_same_v<K, Common::FTDS::String>, int> = 0>
+			HashMap(std::initializer_list<std::pair<const char*, VALUE>> entries)
+				: FTDS::Array<Record<KEY, VALUE>*>()
+				, mSize(0)
+			{
+				if (0 < entries.size())
+					this->Reserve(entries.size());
+				for (const auto& entry : entries)
+					Insert(entry.first, entry.second);
+			}
+
+		protected:
+			/// @brief Reallocates a power-of-two slot count.
+			/// @param newCap Requested minimum number of backing-storage slots.
+			/// @note Reallocation invalidates pointers, references, and iterators into the old storage.
+			void AllocateMem(size_t newCap) override
+			{
+				const size_t cap = CeilPowerOfTwo(newCap);
+				if (cap < 1)
+					return;
+
+				FTDS::Array<Record<KEY, VALUE>*>::AllocateMem(cap);
+			}
+
 		private:
+			/// @brief Rounds a slot count up to a power of two so probing can use a bitmask.
+			/// @param value Requested slot count.
+			/// @return Smallest power of two at least value, or 0 when value is 0.
+			static size_t CeilPowerOfTwo(size_t value)
+			{
+				if (value <= 1)
+					return value;
+
+				--value;
+				value |= value >> 1;
+				value |= value >> 2;
+				value |= value >> 4;
+				value |= value >> 8;
+				value |= value >> 16;
+				value |= value >> 32;
+				return value + 1;
+			}
+
+			/// @brief Maps a hash into the power-of-two table.
+			/// @param hash 64-bit hash value.
+			/// @return Slot index in [0, Capacity()).
+			size_t Home(uint64_t hash) const
+			{
+				return static_cast<size_t>(hash) & (this->mCapacity - 1);
+			}
+
+			/// @brief Deletes the record at an occupied slot and backward-shifts subsequent probe entries.
+			/// @param index Occupied slot returned by the probe.
+			void RemoveAt(size_t index)
+			{
+				delete this->mData[index];
+				this->mData[index] = nullptr;
+				--mSize;
+
+				const size_t mask = this->mCapacity - 1;
+				size_t		 hole = index;
+				size_t		 curr = (index + 1) & mask;
+
+				while (this->mData[curr] != nullptr)
+				{
+					const size_t currHome = this->Home(FTDS::GenerateHash_fnv1a_64(this->mData[curr]->Key()));
+					const size_t distCurr = (curr - currHome) & mask;
+					const size_t distHole = (hole - currHome) & mask;
+					if (distHole < distCurr)
+					{
+						this->mData[hole] = this->mData[curr];
+						this->mData[curr] = nullptr;
+						hole			  = curr;
+					}
+					curr = (curr + 1) & mask;
+				}
+			}
+
 			size_t mSize;
 		};
 
 		/// @brief Deletes owned pointer entries and clears or releases the map.
 		/// @param map Map whose pointer entries are processed.
 		/// @note Releasing container storage does not implicitly delete objects held through raw pointer values.
-		template <class TYPE>
-		void Safe_Delete_Map(Common::FTDS::HashMap<TYPE*>*& map)
+		template <class KEY, class VALUE>
+		void Safe_Delete_Map(Common::FTDS::HashMap<KEY, VALUE*>*& map)
 		{
 			for (auto iter = map->Begin(); iter != map->End(); ++iter)
 			{

@@ -386,12 +386,12 @@ namespace
 	}
 } // namespace
 
-FT_EXPORT void SetComponentFactory(Common::FTDS::HashMap<ComponentFactoryEntry>& entries) noexcept
+FT_EXPORT void SetComponentFactory(Common::FTDS::HashMap<Common::FTDS::String, ComponentFactoryEntry>& entries) noexcept
 {
 	entries.Insert(Sound::ChunkKey::AudioPlayer::NAME, CreateComponent<Sound::AudioPlayer>);
 }
 
-FT_EXPORT void SetResourceFactory(Common::FTDS::HashMap<ResourceFactoryEntry>& entries) noexcept
+FT_EXPORT void SetResourceFactory(Common::FTDS::HashMap<Common::FTDS::String, ResourceFactoryEntry>& entries) noexcept
 {
 	entries.Insert(Sound::FTSound::GetName(), CreateRegisteredResource<Sound::FTSound>);
 }
@@ -406,9 +406,9 @@ extern "C"
 	SOUND_API Common::IComponent* CreateComponent(Common::IPlugin* plugin, Common::IActor* actor, Common::FTDS::String& name)
 	{
 		(void)plugin;
-		Common::FTDS::HashMap<ComponentFactoryEntry> entries(8);
+		Common::FTDS::HashMap<Common::FTDS::String, ComponentFactoryEntry> entries(8);
 		SetComponentFactory(entries);
-		Common::FTDS::Record<ComponentFactoryEntry>* record = entries.At(name);
+		Common::FTDS::Record<Common::FTDS::String, ComponentFactoryEntry>* record = entries.At(name);
 		if (!record || !record->Value())
 			return nullptr;
 		return record->Value()(actor);

@@ -35,7 +35,7 @@ namespace
 
 namespace Core
 {
-	Common::FTDS::HashMap<Common::IPlugin*>* GetAvailablePlugins()
+	Common::FTDS::HashMap<Common::FTDS::String, Common::IPlugin*>* GetAvailablePlugins()
 	{
 		return PluginManager::GetInstance()->GetPlugins();
 	}
@@ -48,7 +48,7 @@ namespace Core
 	/// @brief Initializes the registry used for plugin lifecycle dispatch.
 	/// @note Initializes the :PluginManager base or delegates to its constructor.
 	PluginManager::PluginManager()
-		: mPlugins(DBG_NEW Common::FTDS::HashMap<Common::IPlugin*>(16))
+		: mPlugins(DBG_NEW Common::FTDS::HashMap<Common::FTDS::String, Common::IPlugin*>(16))
 	{
 	}
 
@@ -108,7 +108,7 @@ namespace Core
 
 	/// @brief Returns the plugins used by this plugin manager.
 	/// @return Borrowed access to the plugins.
-	Common::FTDS::HashMap<Common::IPlugin*>* PluginManager::GetPlugins()
+	Common::FTDS::HashMap<Common::FTDS::String, Common::IPlugin*>* PluginManager::GetPlugins()
 	{
 		return mPlugins;
 	}

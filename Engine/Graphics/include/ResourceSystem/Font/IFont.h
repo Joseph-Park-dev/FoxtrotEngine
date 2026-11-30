@@ -29,9 +29,9 @@ namespace Graphics
 		float BaseHeight;	 // height of all characters, will be normalized
 		int	  NumCharacters; // number of characters in the font
 
-		Common::FTDS::HashMap<FontChar*>*	 CharList;	   // list of characters
-		int									 NumKernings;  // the number of kernings
-		Common::FTDS::HashMap<FontKerning*>* KerningsList; // list to hold kerning values
+		Common::FTDS::HashMap<int, FontChar*>*	 CharList;	   // list of characters
+		int										 NumKernings;  // the number of kernings
+		Common::FTDS::HashMap<int, FontKerning*>* KerningsList; // list to hold kerning values
 
 		float	  LeftPadding;
 		float	  TopPadding;

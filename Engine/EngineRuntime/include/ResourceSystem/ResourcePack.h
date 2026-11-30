@@ -35,15 +35,18 @@ namespace Common
 		/// @param factory Optional factory callback used to construct a resource from its definition.
 		void LoadResourcesFromChunk(std::ifstream& ifs, void* userData)
 		{
-			size_t resCount = Common::FileIOHelper::BeginDataPackLoad(ifs).first;
+			Common::FTDS::String packName(FTRESOURCE::GetName());
+			size_t resCount = Common::FileIOHelper::BeginDataPackLoad(ifs, packName).first;
 			if (resCount < 1)
 				return;
 
 			mResources->Reserve(resCount);
-			while (0 < resCount)
+			Common::FTDS::DynamicArray<Common::FTDS::String> names;
+			Common::FileIOHelper::CopyChildDataPackNames(ifs, names);
+			for (size_t i = 0; i < names.GetSize(); ++i)
 			{
+				Common::FileIOHelper::BeginDataPackLoad(ifs, names.At(i));
 				LoadResource(ifs, userData);
-				--resCount; // Key of the next resource to be imported.
 			}
 		}
 
@@ -51,22 +54,25 @@ namespace Common
 		/// @param ifs Input stream positioned at the expected data; reading advances its position.
 		void LoadResourcesFromChunk(std::ifstream& ifs)
 		{
-			size_t resCount = Common::FileIOHelper::BeginDataPackLoad(ifs).first;
+			Common::FTDS::String packName(FTRESOURCE::GetName());
+			size_t resCount = Common::FileIOHelper::BeginDataPackLoad(ifs, packName).first;
 			if (resCount < 1)
 				return;
 
 			mResources->Reserve(resCount);
-			while (0 < resCount)
+			Common::FTDS::DynamicArray<Common::FTDS::String> names;
+			Common::FileIOHelper::CopyChildDataPackNames(ifs, names);
+			for (size_t i = 0; i < names.GetSize(); ++i)
 			{
+				Common::FileIOHelper::BeginDataPackLoad(ifs, names.At(i));
 				LoadResource(ifs);
-				--resCount; // Key of the next resource to be imported.
 			}
 		}
 
 	public:
 		/// @brief Returns the res map used by this resource pack.
 		/// @return Borrowed access to the res map.
-		Common::FTDS::HashMap<FTRESOURCE*>* GetResMap()
+		Common::FTDS::HashMap<Common::FTDS::String, FTRESOURCE*>* GetResMap()
 		{
 			return mResources;
 		}
@@ -79,7 +85,7 @@ namespace Common
 			if (key.Equal(Common::ChunkKey::NullVal::NULL_OBJECT))
 				return nullptr;
 
-			FTDS::Record<FTRESOURCE*>* rec = mResources->At(key);
+			FTDS::Record<Common::FTDS::String, FTRESOURCE*>* rec = mResources->At(key);
 			if (!rec)
 			{
 				Common::Debug::LogError(__LINE__, __FILE__, "Resource is NULL");
@@ -96,7 +102,7 @@ namespace Common
 			if (FTDS::StringEqual(key, Common::ChunkKey::NullVal::NULL_OBJECT))
 				return nullptr;
 
-			FTDS::Record<FTRESOURCE*>* rec = mResources->At(key);
+			FTDS::Record<Common::FTDS::String, FTRESOURCE*>* rec = mResources->At(key);
 			if (!rec)
 			{
 				Common::Debug::LogError(__LINE__, __FILE__, "Resource is NULL");
@@ -125,7 +131,7 @@ namespace Common
 		/// @brief Initializes an empty resource registry with the requested capacity.
 		/// @param resCount Initial capacity of the resource registry.
 		ResourcePack(size_t resCount)
-			: mResources(DBG_NEW Common::FTDS::HashMap<FTRESOURCE*>(resCount))
+			: mResources(DBG_NEW Common::FTDS::HashMap<Common::FTDS::String, FTRESOURCE*>(resCount))
 		{
 		}
 
@@ -140,7 +146,7 @@ namespace Common
 		}
 
 	private:
-		Common::FTDS::HashMap<FTRESOURCE*>* mResources;
+		Common::FTDS::HashMap<Common::FTDS::String, FTRESOURCE*>* mResources;
 
 	private:
 		/// @brief Load single resource from .chunk
@@ -151,12 +157,10 @@ namespace Common
 		/// @throws std::runtime_error If the operation encounters the failure condition checked by this implementation.
 		void LoadResource(std::ifstream& ifs, void* userData = nullptr)
 		{
-			Common::FileIOHelper::BeginDataPackLoad(ifs);
-
 			Common::FTDS::String relPath;
 			Common::FTDS::String fileName;
-			Common::FileIOHelper::LoadBasicString(ifs, relPath);
-			Common::FileIOHelper::LoadBasicString(ifs, fileName);
+			Common::FileIOHelper::LoadBasicString(ifs, Common::ChunkKey::FTResource::RELATIVE_PATH, relPath);
+			Common::FileIOHelper::LoadBasicString(ifs, Common::ChunkKey::FTResource::FILE_NAME, fileName);
 
 			Common::FTResourceDef resDef{ fileName.C_Str(), relPath.C_Str() };
 
@@ -217,14 +221,14 @@ namespace Common
 			// FTResource::LoadProperties reads that pair as path, then file name.
 			struct EntryReader
 			{
-				Common::FTDS::HashMap<FTRESOURCE*>*			 Resources;
-				Common::FTDS::HashMap<ResourceFactoryEntry>* Factories;
+				Common::FTDS::HashMap<Common::FTDS::String, FTRESOURCE*>*			 Resources;
+				Common::FTDS::HashMap<Common::FTDS::String, ResourceFactoryEntry>* Factories;
 				ResourceFactoryEntry						 PackFactory;
 				void*										 Renderer;
 
 				EntryReader(
-					Common::FTDS::HashMap<FTRESOURCE*>*			 resources,
-					Common::FTDS::HashMap<ResourceFactoryEntry>* factories,
+					Common::FTDS::HashMap<Common::FTDS::String, FTRESOURCE*>*			 resources,
+					Common::FTDS::HashMap<Common::FTDS::String, ResourceFactoryEntry>* factories,
 					ResourceFactoryEntry						 packFactory,
 					void*										 renderer)
 					: Resources(resources)
@@ -236,37 +240,12 @@ namespace Common
 
 				bool NextIsDataPack(std::ifstream& stream)
 				{
-					if (stream.fail())
-						stream.clear();
-					const std::streampos pos = stream.tellg();
-					Common::FTDS::String line;
-					const bool			 got = Common::FileIOHelper::GetLine(stream, line);
-					if (stream.fail())
-						stream.clear();
-					stream.seekg(pos);
-					if (!got)
+					bool isPack = false;
+					Common::FTDS::String key;
+					Common::FTDS::String typeName;
+					if (!Common::FileIOHelper::CopyUnconsumedEntry(stream, 0, isPack, key, typeName))
 						return false;
-					return line.Contains("<") && line.Contains(">");
-				}
-
-				void Rewind(std::ifstream& stream, std::streampos pos)
-				{
-					if (stream.fail())
-						stream.clear();
-					stream.seekg(pos);
-				}
-
-				bool ReadFieldHeader(std::ifstream& stream, Common::FTDS::String& key, bool& isString)
-				{
-					Common::FTDS::String line;
-					if (!Common::FileIOHelper::GetLine(stream, line))
-						return false;
-					line.ExtractUntilLast(key, "[");
-					key.ExtractFromLast("\t");
-					isString = line.Contains("[string]");
-					Common::FTDS::String value;
-					Common::FileIOHelper::GetLine(stream, value);
-					return true;
+					return isPack;
 				}
 
 				bool IsIdentityPair(const Common::FTDS::String& first, const Common::FTDS::String& second) const
@@ -289,57 +268,56 @@ namespace Common
 					if (remaining < 2 || NextIsDataPack(stream))
 						return false;
 
-					if (stream.fail())
-						stream.clear();
-					const std::streampos start = stream.tellg();
+					bool				 firstPack	  = false;
+					bool				 secondPack	  = false;
 					Common::FTDS::String first;
 					Common::FTDS::String second;
-					bool				 firstString  = false;
-					bool				 secondString = false;
-					if (!ReadFieldHeader(stream, first, firstString) ||
-						NextIsDataPack(stream) ||
-						!ReadFieldHeader(stream, second, secondString) ||
-						!firstString ||
-						!secondString ||
+					Common::FTDS::String firstType;
+					Common::FTDS::String secondType;
+					if (!Common::FileIOHelper::CopyUnconsumedEntry(stream, 0, firstPack, first, firstType) ||
+						!Common::FileIOHelper::CopyUnconsumedEntry(stream, 1, secondPack, second, secondType) ||
+						firstPack ||
+						secondPack ||
+						!firstType.Equal("string") ||
+						!secondType.Equal("string") ||
 						!IsIdentityPair(first, second))
-					{
-						Rewind(stream, start);
 						return false;
-					}
 
-					Rewind(stream, start);
-					Common::FTResource probe;
-					probe.FTResource::LoadProperties(stream);
-					if (probe.GetFileName())
-						fileName.Assign(*probe.GetFileName());
-					if (probe.GetRelativePath())
-						path.Assign(*probe.GetRelativePath());
+					// Save writes the file name then the path. The file stores that pair in reverse,
+					// and a repeated FileName key still assigns the first value to the path.
+					if (first.Equal(Common::ChunkKey::FTResource::RELATIVE_PATH))
+					{
+						Common::FileIOHelper::LoadBasicString(stream, Common::ChunkKey::FTResource::RELATIVE_PATH, path);
+						Common::FileIOHelper::LoadBasicString(stream, Common::ChunkKey::FTResource::FILE_NAME, fileName);
+					}
+					else
+					{
+						Common::FTDS::String firstValue;
+						Common::FTDS::String secondValue;
+						Common::FileIOHelper::LoadBasicString(stream, Common::ChunkKey::FTResource::FILE_NAME, firstValue);
+						Common::FileIOHelper::LoadBasicString(stream, Common::ChunkKey::FTResource::FILE_NAME, secondValue);
+						path.Assign(firstValue);
+						fileName.Assign(secondValue);
+					}
 					return true;
 				}
 
 				void NoteField(std::ifstream& stream, Common::FTDS::String& fileName, Common::FTDS::String& path)
 				{
-					if (stream.fail())
-						stream.clear();
-					const std::streampos pos = stream.tellg();
-					Common::FTDS::String line;
-					if (!Common::FileIOHelper::GetLine(stream, line))
+					bool				 isPack = false;
+					Common::FTDS::String key;
+					Common::FTDS::String typeName;
+					if (!Common::FileIOHelper::CopyUnconsumedEntry(stream, 0, isPack, key, typeName) || isPack)
 						return;
 
-					const bool			 isString = line.Contains("[string]");
-					Common::FTDS::String key;
-					line.ExtractUntilLast(key, "[");
-					key.ExtractFromLast("\t");
-					if (!isString)
+					Common::FTDS::String value;
+					if (!typeName.Equal("string"))
 					{
-						Common::FTDS::String discard;
-						Common::FileIOHelper::GetLine(stream, discard);
+						Common::FileIOHelper::LoadBasicString(stream, value);
 						return;
 					}
 
-					Rewind(stream, pos);
-					Common::FTDS::String value;
-					Common::FileIOHelper::LoadBasicString(stream, value);
+					Common::FileIOHelper::LoadBasicString(stream, key, value);
 					if (key.Equal(Common::ChunkKey::FTResource::RELATIVE_PATH) && path.IsEmpty())
 						path.Assign(value);
 					else if (key.Equal(Common::ChunkKey::FTResource::FILE_NAME) && fileName.IsEmpty())
@@ -380,7 +358,7 @@ namespace Common
 					if (fileName.IsEmpty())
 						return;
 
-					Common::FTDS::Record<FTRESOURCE*>* existing = Resources->At(fileName);
+					Common::FTDS::Record<Common::FTDS::String, FTRESOURCE*>* existing = Resources->At(fileName);
 					if (existing && existing->Value())
 					{
 						existing->Value()->AddRefCount();
@@ -411,7 +389,7 @@ namespace Common
 
 					assert(0 < Resources->Capacity());
 					Resources->Insert(*createdName, created);
-					Common::FTDS::Record<FTRESOURCE*>* stored = Resources->At(*createdName);
+					Common::FTDS::Record<Common::FTDS::String, FTRESOURCE*>* stored = Resources->At(*createdName);
 					if (!stored || stored->Value() != created)
 					{
 						delete created;
@@ -424,7 +402,7 @@ namespace Common
 				{
 					if (!Factories)
 						return PackFactory;
-					Common::FTDS::Record<ResourceFactoryEntry>* record = Factories->At(key);
+					Common::FTDS::Record<Common::FTDS::String, ResourceFactoryEntry>* record = Factories->At(key);
 					if (record && record->Value())
 						return record->Value();
 					return PackFactory;
@@ -442,33 +420,46 @@ namespace Common
 
 				void ReadFlat(std::ifstream& stream)
 				{
-					Common::FTResource probe;
-					probe.FTResource::LoadProperties(stream);
 					Common::FTDS::String fileName;
 					Common::FTDS::String path;
-					if (probe.GetFileName())
-						fileName.Assign(*probe.GetFileName());
-					if (probe.GetRelativePath())
-						path.Assign(*probe.GetRelativePath());
+					if (!TakeIdentity(stream, 2, fileName, path))
+					{
+						Common::FTResource probe;
+						probe.FTResource::LoadProperties(stream);
+						if (probe.GetFileName())
+							fileName.Assign(*probe.GetFileName());
+						if (probe.GetRelativePath())
+							path.Assign(*probe.GetRelativePath());
+					}
 					Keep(fileName, path, PackFactory);
 				}
 
 				void SkipField(std::ifstream& stream)
 				{
+					bool				 isPack = false;
+					Common::FTDS::String key;
+					Common::FTDS::String typeName;
+					if (!Common::FileIOHelper::CopyUnconsumedEntry(stream, 0, isPack, key, typeName))
+						return;
+					if (isPack)
+					{
+						Common::FileIOHelper::BeginDataPackLoad(stream);
+						return;
+					}
 					Common::FTDS::String discard;
-					Common::FileIOHelper::GetLine(stream, discard);
-					Common::FileIOHelper::GetLine(stream, discard);
+					Common::FileIOHelper::LoadBasicString(stream, discard);
 				}
 			};
 
-			size_t count = Common::FileIOHelper::BeginDataPackLoad(ifs, FTRESOURCE::GetName()).first;
+			Common::FTDS::String packName(FTRESOURCE::GetName());
+			size_t count = Common::FileIOHelper::BeginDataPackLoad(ifs, packName).first;
 			if (count < 1)
 				return;
 
 			if (mResources->GetSize() == 0 && mResources->Capacity() < count)
 				mResources->Reserve(count);
 
-			using SetResourceFactoryFn = void(__cdecl*)(Common::FTDS::HashMap<ResourceFactoryEntry>&);
+			using SetResourceFactoryFn = void(__cdecl*)(Common::FTDS::HashMap<Common::FTDS::String, ResourceFactoryEntry>&);
 			SetResourceFactoryFn setFactory = nullptr;
 			if (!module)
 			{
@@ -481,14 +472,14 @@ namespace Common
 					Common::Debug::LogError(__LINE__, __FILE__, "SetResourceFactory is NULL");
 			}
 
-			Common::FTDS::HashMap<ResourceFactoryEntry> entries(32);
+			Common::FTDS::HashMap<Common::FTDS::String, ResourceFactoryEntry> entries(32);
 			ResourceFactoryEntry						packFactory = nullptr;
-			Common::FTDS::HashMap<ResourceFactoryEntry>* factories	 = nullptr;
+			Common::FTDS::HashMap<Common::FTDS::String, ResourceFactoryEntry>* factories	 = nullptr;
 			if (setFactory)
 			{
 				setFactory(entries);
 				factories = &entries;
-				Common::FTDS::Record<ResourceFactoryEntry>* record = entries.At(FTRESOURCE::GetName());
+				Common::FTDS::Record<Common::FTDS::String, ResourceFactoryEntry>* record = entries.At(FTRESOURCE::GetName());
 				if (record)
 					packFactory = record->Value();
 			}

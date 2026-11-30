@@ -21,7 +21,7 @@ namespace Core
 	struct ChunkData
 	{
 		Common::FTDS::String					   Path = {};
-		Common::FTDS::HashMap<Common::IComponent*> CompLoadMap;
+		Common::FTDS::HashMap<Common::FTDS::String, Common::IComponent*> CompLoadMap;
 		int										   MaxActorID = 0;
 		/// @brief Is this chunk currently being loaded?
 		bool IsLoading = false;

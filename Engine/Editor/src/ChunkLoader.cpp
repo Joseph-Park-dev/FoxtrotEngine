@@ -197,10 +197,15 @@ namespace Editor
 		std::ifstream ifs(chunkPath);
 		ChunkLoader::LoadChunkData(ifs);
 
-		size_t count = Common::FileIOHelper::BeginDataPackLoad(ifs, Core::ChunkKey::RES_DATA).first;
-		while (0 < count)
+		Common::FTDS::String resData(Core::ChunkKey::RES_DATA);
+		Common::FileIOHelper::BeginDataPackLoad(ifs, resData);
+		Common::FTDS::DynamicArray<Common::FTDS::String> names;
+		Common::FileIOHelper::CopyChildDataPackNames(ifs, names);
+		for (size_t i = 0; i < names.GetSize(); ++i)
 		{
-			Common::FTDS::String dllName = Common::FileIOHelper::BeginDataPackLoad(ifs).second;
+			Common::FileIOHelper::BeginDataPackLoad(ifs, names.At(i));
+			Common::FTDS::String dllName;
+			dllName.Assign(names.At(i));
 			if (auto* plugins = Core::GetAvailablePlugins())
 			{
 				Common::IPlugin* plugin		= plugins->At(dllName)->Value();
@@ -208,7 +213,6 @@ namespace Editor
 				if (resService)
 					static_cast<Core::IEditorResourceService*>(resService)->LoadReferencedResources(ifs);
 			}
-			--count;
 		}
 
 		if (auto* plugins = Core::GetAvailablePlugins())
@@ -259,14 +263,17 @@ namespace Editor
 	void ChunkLoader::LoadActorsData(std::ifstream& ifs)
 	{
 		EditorScene*							  scene = EditorSceneManager::GetInstance()->GetEditorScene();
-		std::pair<size_t, Common::FTDS::String>&& pack	= Common::FileIOHelper::BeginDataPackLoad(ifs, Core::ChunkKey::ACTOR_DATA);
-		std::vector<Actor*>						  actorBuf;
+		Common::FTDS::String actorDataKey(Core::ChunkKey::ACTOR_DATA);
+		Common::FileIOHelper::BeginDataPackLoad(ifs, actorDataKey);
+		std::vector<Actor*> actorBuf;
 		ResetMaxActorID();
 
-		for (size_t i = 0; i < pack.first; ++i)
+		Common::FTDS::DynamicArray<Common::FTDS::String> names;
+		Common::FileIOHelper::CopyChildDataPackNames(ifs, names);
+		for (size_t i = 0; i < names.GetSize(); ++i)
 		{
-			std::pair<size_t, Common::FTDS::String>&& actorData = Common::FileIOHelper::BeginDataPackLoad(ifs);
-			Actor									  actor		= Actor(Common::ChunkKey::ID::INVALID);
+			Common::FileIOHelper::BeginDataPackLoad(ifs, names.At(i));
+			Actor actor = Actor(Common::ChunkKey::ID::INVALID);
 			actor.LoadProperties(ifs);
 			actor.LoadComponents(ifs);
 			Core::IActor* element = scene->AddEditorElement(&actor);
@@ -281,7 +288,7 @@ namespace Editor
 			AddMaxActorID();
 		}
 
-		Common::FTDS::HashMap<EditorElement*> actorWithIDs;
+		Common::FTDS::HashMap<int, EditorElement*> actorWithIDs;
 		actorWithIDs.Reserve(scene->Actors()->GetSize());
 
 		Common::FTDS::DynamicArray<IActor*>* actors = scene->Actors();
@@ -314,7 +321,7 @@ namespace Editor
 
 			if (Common::IActor* placeholder = element->GetParent())
 			{
-				Common::FTDS::Record<EditorElement*>* record = actorWithIDs.At(placeholder->GetID());
+				Common::FTDS::Record<int, EditorElement*>* record = actorWithIDs.At(placeholder->GetID());
 				link.Parent = record ? record->Value() : nullptr;
 				if (placeholder->GetChildActors())
 					placeholder->GetChildActors()->Clear();
@@ -331,7 +338,7 @@ namespace Editor
 					if (!placeholder)
 						continue;
 
-					Common::FTDS::Record<EditorElement*>* record = actorWithIDs.At(placeholder->GetID());
+					Common::FTDS::Record<int, EditorElement*>* record = actorWithIDs.At(placeholder->GetID());
 					if (record && record->Value())
 						link.Children.push_back(record->Value());
 					if (placeholder->GetChildActors())

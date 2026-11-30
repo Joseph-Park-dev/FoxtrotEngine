@@ -460,9 +460,9 @@ namespace Editor
 
 			ImGui::SeparatorText("Add Components");
 
-			Common::FTDS::HashMap<ComponentFactoryEntry>& factories =
+			Common::FTDS::HashMap<Common::FTDS::String, ComponentFactoryEntry>& factories =
 				ComponentRegistry::GetInstance()->GetComponentFactories();
-			factories.IterateAllNodes([&](Common::FTDS::Record<ComponentFactoryEntry>* node) {
+			factories.IterateAllNodes([&](Common::FTDS::Record<Common::FTDS::String, ComponentFactoryEntry>* node) {
 				if (!node || !node->Value())
 					return;
 

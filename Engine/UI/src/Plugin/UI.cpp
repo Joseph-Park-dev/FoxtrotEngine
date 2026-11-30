@@ -283,12 +283,12 @@ namespace UI
 		sRenderer = nullptr;
 		sCamera	  = nullptr;
 		sInput	  = nullptr;
-		Common::FTDS::HashMap<Common::IPlugin*>* plugins = Core::GetAvailablePlugins();
+		Common::FTDS::HashMap<Common::FTDS::String, Common::IPlugin*>* plugins = Core::GetAvailablePlugins();
 		if (!plugins)
 			return;
 
 		Common::FTDS::String					 name("FoxtrotD3D11");
-		Common::FTDS::Record<Common::IPlugin*>*	 record	 = plugins->At(name);
+		Common::FTDS::Record<Common::FTDS::String, Common::IPlugin*>*	 record	 = plugins->At(name);
 		Common::IPlugin*						 graphics = record ? record->Value() : nullptr;
 		if (!graphics)
 			return;
@@ -431,13 +431,13 @@ namespace
 	}
 } // namespace
 
-FT_EXPORT void SetComponentFactory(Common::FTDS::HashMap<ComponentFactoryEntry>& entries) noexcept
+FT_EXPORT void SetComponentFactory(Common::FTDS::HashMap<Common::FTDS::String, ComponentFactoryEntry>& entries) noexcept
 {
 	entries.Insert(UI::ChunkKey::UIComponent::NAME, CreateComponent<UI::UIComponent>);
 	entries.Insert(UI::ChunkKey::Button::NAME, CreateComponent<UI::Button>);
 }
 
-FT_EXPORT void SetResourceFactory(Common::FTDS::HashMap<ResourceFactoryEntry>& entries) noexcept
+FT_EXPORT void SetResourceFactory(Common::FTDS::HashMap<Common::FTDS::String, ResourceFactoryEntry>& entries) noexcept
 {
 	entries.Insert(D3D11::FTFont::GetName(), CreateRegisteredResource<D3D11::FTFont>);
 }
@@ -452,9 +452,9 @@ extern "C"
 	UI_API Common::IComponent* CreateComponent(Common::IPlugin* plugin, Common::IActor* actor, Common::FTDS::String& name)
 	{
 		(void)plugin;
-		Common::FTDS::HashMap<ComponentFactoryEntry> entries(8);
+		Common::FTDS::HashMap<Common::FTDS::String, ComponentFactoryEntry> entries(8);
 		SetComponentFactory(entries);
-		Common::FTDS::Record<ComponentFactoryEntry>* record = entries.At(name);
+		Common::FTDS::Record<Common::FTDS::String, ComponentFactoryEntry>* record = entries.At(name);
 		if (!record || !record->Value())
 			return nullptr;
 		return record->Value()(actor);

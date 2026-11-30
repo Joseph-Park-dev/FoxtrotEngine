@@ -19,14 +19,14 @@ namespace
 {
 	constexpr const char* DLL_LIST = ".\\DLL List.ftconfig";
 
-	using SetComponentFactoryFn = void(__cdecl*)(Common::FTDS::HashMap<ComponentFactoryEntry>&);
+	using SetComponentFactoryFn = void(__cdecl*)(Common::FTDS::HashMap<Common::FTDS::String, ComponentFactoryEntry>&);
 
 	/// @brief Resolves one loaded module and stores the component factories it exports.
 	/// @param name Module name without the .dll extension.
 	/// @param factories Receives one map per module that exports SetComponentFactory.
 	void QueryComponentModule(
 		const Common::FTDS::String& name,
-		Common::FTDS::DynamicArray<Common::FTDS::HashMap<ComponentFactoryEntry>*>& factories)
+		Common::FTDS::DynamicArray<Common::FTDS::HashMap<Common::FTDS::String, ComponentFactoryEntry>*>& factories)
 	{
 		if (name.IsEmpty())
 			return;
@@ -44,8 +44,8 @@ namespace
 		if (!setFactory)
 			return;
 
-		Common::FTDS::HashMap<ComponentFactoryEntry>* entries =
-			DBG_NEW Common::FTDS::HashMap<ComponentFactoryEntry>(32);
+		Common::FTDS::HashMap<Common::FTDS::String, ComponentFactoryEntry>* entries =
+			DBG_NEW Common::FTDS::HashMap<Common::FTDS::String, ComponentFactoryEntry>(32);
 		setFactory(*entries);
 		factories.PushBack(entries);
 	}
@@ -53,7 +53,7 @@ namespace
 	/// @brief Reads DLL List.ftconfig and caches each module's component factories.
 	/// @param factories Receives one map per module that exports SetComponentFactory.
 	void LoadImportedComponentFactories(
-		Common::FTDS::DynamicArray<Common::FTDS::HashMap<ComponentFactoryEntry>*>& factories)
+		Common::FTDS::DynamicArray<Common::FTDS::HashMap<Common::FTDS::String, ComponentFactoryEntry>*>& factories)
 	{
 		bool queriedGame = false;
 		auto query		 = [&](const Common::FTDS::String& name) {
@@ -69,9 +69,14 @@ namespace
 		{
 			try
 			{
-				std::pair<size_t, Common::FTDS::String> pack = Common::FileIOHelper::BeginDataPackLoad(dllList);
-				// BeginDataPackLoad returns NULL OBJECT when the first line has no data-pack marker.
-				if (pack.second.Equal(Common::ChunkKey::NullVal::NULL_OBJECT))
+				const std::streampos pos = dllList.tellg();
+				Common::FTDS::String header;
+				const bool read = Common::FileIOHelper::GetLine(dllList, header);
+				dllList.clear();
+				dllList.seekg(pos);
+				// A file whose first line is not a pack header is rewound here, outside FileIOHelper.
+				const bool packHeader = read && header.RFind("<") != -1;
+				if (!packHeader)
 				{
 					dllList.clear();
 					dllList.seekg(0, std::ios::beg);
@@ -91,10 +96,13 @@ namespace
 				}
 				else
 				{
+					Common::FTDS::String pack("DLL List");
+					std::pair<size_t, Common::FTDS::String> opened = Common::FileIOHelper::BeginDataPackLoad(dllList, pack);
 					Common::FTDS::String dll;
-					for (size_t i = 0; i < pack.first; ++i)
+					Common::FTDS::String key("DLL");
+					for (size_t i = 0; i < opened.first; ++i)
 					{
-						Common::FileIOHelper::LoadBasicString(dllList, dll);
+						Common::FileIOHelper::LoadBasicString(dllList, key, dll);
 						query(dll);
 						dll.Clear();
 					}
@@ -130,7 +138,8 @@ namespace
 		if (!read || !line.Contains(Common::ChunkKey::ACTOR_PROPERTIES))
 			return;
 
-		Common::FileIOHelper::BeginDataPackLoad(ifs, Common::ChunkKey::ACTOR_PROPERTIES);
+		Common::FTDS::String properties(Common::ChunkKey::ACTOR_PROPERTIES);
+		Common::FileIOHelper::BeginDataPackLoad(ifs, properties);
 	}
 } // namespace
 
@@ -486,45 +495,42 @@ namespace Common
 	{
 		ConsumeActorPropertiesHeader(ifs);
 
-		// Load Actor state
-		Common::FileIOHelper::LoadBool(ifs, IsActive);
-
-		// Load Actor group
-		Common::FTDS::String actorGroupStr;
-		Common::FileIOHelper::LoadBasicString(ifs, actorGroupStr);
-		ActorGroup = ActorGroupUtil::GetActorGroup(actorGroupStr);
-
-		// Load Actor draw order
-		Common::FileIOHelper::LoadInt(ifs, DrawOrder);
-
-		// Load Transform
+		// Transform is a child pack. Reading it before the sibling fields still
+		// assigns each saved value, because those fields are consumed by key.
 		Transform->LoadProperties(ifs);
 
-		// Load int
-		Common::FileIOHelper::LoadInt(ifs, ID);
+		Common::FileIOHelper::LoadBool(ifs, ChunkKey::STATE, IsActive);
 
-		// Load Actor name
-		Common::FileIOHelper::LoadBasicString(ifs, Name);
+		Common::FTDS::String actorGroupStr;
+		Common::FileIOHelper::LoadBasicString(ifs, ChunkKey::ACTOR_GROUP, actorGroupStr);
+		ActorGroup = ActorGroupUtil::GetActorGroup(actorGroupStr);
+
+		Common::FileIOHelper::LoadInt(ifs, ChunkKey::DRAW_ORDER, DrawOrder);
+		Common::FileIOHelper::LoadInt(ifs, ChunkKey::ID::ID, ID);
+		Common::FileIOHelper::LoadBasicString(ifs, ChunkKey::NAME, Name);
 	}
 
 	/// @brief Restores actor components through the available plugin factories.
 	/// @param ifs Input stream positioned at the expected data; reading advances its position.
 	void Common::ActorData::LoadComponents(std::ifstream& ifs)
 	{
-		std::pair<size_t, Common::FTDS::String>&& pack = Common::FileIOHelper::BeginDataPackLoad(ifs, ChunkKey::COMPONENTS);
+		Common::FTDS::String components(ChunkKey::COMPONENTS);
+		std::pair<size_t, Common::FTDS::String> pack = Common::FileIOHelper::BeginDataPackLoad(ifs, components);
 		Components->Reserve(pack.first);
 
-		Common::FTDS::DynamicArray<Common::FTDS::HashMap<ComponentFactoryEntry>*> factories;
+		Common::FTDS::DynamicArray<Common::FTDS::HashMap<Common::FTDS::String, ComponentFactoryEntry>*> factories;
 		LoadImportedComponentFactories(factories);
 
-		for (size_t i = 0; i < pack.first; ++i)
+		Common::FTDS::DynamicArray<Common::FTDS::String> names;
+		Common::FileIOHelper::CopyChildDataPackNames(ifs, names);
+		for (size_t i = 0; i < names.GetSize(); ++i)
 		{
-			std::pair<size_t, Common::FTDS::String> compPack = Common::FileIOHelper::BeginDataPackLoad(ifs);
+			std::pair<size_t, Common::FTDS::String> compPack = Common::FileIOHelper::BeginDataPackLoad(ifs, names.At(i));
 
 			ComponentFactoryEntry createComponent = nullptr;
 			for (size_t moduleIndex = 0; moduleIndex < factories.GetSize(); ++moduleIndex)
 			{
-				Common::FTDS::Record<ComponentFactoryEntry>* record = factories.At(moduleIndex)->At(compPack.second);
+				Common::FTDS::Record<Common::FTDS::String, ComponentFactoryEntry>* record = factories.At(moduleIndex)->At(compPack.second);
 				if (!record || !record->Value())
 					continue;
 				createComponent = record->Value();

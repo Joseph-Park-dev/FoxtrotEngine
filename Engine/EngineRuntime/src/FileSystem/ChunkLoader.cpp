@@ -168,13 +168,16 @@ namespace Core
 	void ChunkLoader::LoadActorsData(std::ifstream& ifs)
 	{
 		Scene*									  scene = SceneManager::GetInstance()->GetCurrentScene();
-		std::pair<size_t, Common::FTDS::String>&& pack	= Common::FileIOHelper::BeginDataPackLoad(ifs, ChunkKey::ACTOR_DATA);
-		std::vector<Actor*>						  actorBuf;
+		Common::FTDS::String actorDataKey(ChunkKey::ACTOR_DATA);
+		Common::FileIOHelper::BeginDataPackLoad(ifs, actorDataKey);
+		std::vector<Actor*> actorBuf;
 
-		for (size_t i = 0; i < pack.first; ++i)
+		Common::FTDS::DynamicArray<Common::FTDS::String> names;
+		Common::FileIOHelper::CopyChildDataPackNames(ifs, names);
+		for (size_t i = 0; i < names.GetSize(); ++i)
 		{
-			std::pair<size_t, Common::FTDS::String>&& actorData = Common::FileIOHelper::BeginDataPackLoad(ifs);
-			Actor* actor										= DBG_NEW Actor(Common::ChunkKey::ID::INVALID);
+			Common::FileIOHelper::BeginDataPackLoad(ifs, names.At(i));
+			Actor* actor = DBG_NEW Actor(Common::ChunkKey::ID::INVALID);
 			actor->LoadProperties(ifs);
 			actor->LoadComponents(ifs);
 			scene->AddActor(actor);
@@ -182,7 +185,7 @@ namespace Core
 			AddMaxActorID();
 		}
 
-		Common::FTDS::HashMap<Common::IActor*> actorWithIDs;
+		Common::FTDS::HashMap<int, Common::IActor*> actorWithIDs;
 		actorWithIDs.Reserve(scene->GetActors()->GetSize());
 
 		scene->Actors()->IterateArray([&](Common::IActor* actor) {
@@ -209,7 +212,7 @@ namespace Core
 
 			if (Common::IActor* placeholder = element->GetParent())
 			{
-				Common::FTDS::Record<Common::IActor*>* record = actorWithIDs.At(placeholder->GetID());
+				Common::FTDS::Record<int, Common::IActor*>* record = actorWithIDs.At(placeholder->GetID());
 				link.Parent = record ? record->Value() : nullptr;
 				if (placeholder->GetChildActors())
 					placeholder->GetChildActors()->Clear();
@@ -226,7 +229,7 @@ namespace Core
 					if (!placeholder)
 						continue;
 
-					Common::FTDS::Record<Common::IActor*>* record = actorWithIDs.At(placeholder->GetID());
+					Common::FTDS::Record<int, Common::IActor*>* record = actorWithIDs.At(placeholder->GetID());
 					if (record && record->Value())
 						link.Children.push_back(record->Value());
 					if (placeholder->GetChildActors())
@@ -291,8 +294,9 @@ namespace Core
 	{
 		// Load number of Actors
 		int maxActor = 0;
-		Common::FileIOHelper::BeginDataPackLoad(ifs, ChunkKey::CHUNK_DATA);
-		Common::FileIOHelper::LoadInt(ifs, maxActor);
+		Common::FTDS::String pack(ChunkKey::CHUNK_DATA);
+		Common::FileIOHelper::BeginDataPackLoad(ifs, pack);
+		Common::FileIOHelper::LoadInt(ifs, ChunkKey::ACTOR_COUNT, maxActor);
 
 		Scene* scene = SceneManager::GetInstance()->GetCurrentScene();
 		scene->Actors()->Reserve(maxActor);

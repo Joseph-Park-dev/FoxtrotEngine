@@ -296,14 +296,15 @@ namespace Core
 	/// @note Advances the stream position and updates the destination state.
 	void Transform::LoadProperties(std::ifstream& ifs)
 	{
-		Common::FileIOHelper::BeginDataPackLoad(ifs, ChunkKey::TRANSFORM);
-		Common::FileIOHelper::LoadVector3(ifs, mLocalPosition);
-		Common::FileIOHelper::LoadVector3(ifs, mLocalScale);
-		Common::FileIOHelper::LoadVector3(ifs, mLocalRotation);
+		Common::FTDS::String pack(ChunkKey::TRANSFORM);
+		Common::FileIOHelper::BeginDataPackLoad(ifs, pack);
+		Common::FileIOHelper::LoadVector3(ifs, ChunkKey::LOCAL_POS, mLocalPosition);
+		Common::FileIOHelper::LoadVector3(ifs, ChunkKey::LOCAL_SCALE, mLocalScale);
+		Common::FileIOHelper::LoadVector3(ifs, ChunkKey::LOCAL_ROTATION, mLocalRotation);
 
-		Common::FileIOHelper::LoadVector3(ifs, mWorldPosition);
-		Common::FileIOHelper::LoadVector3(ifs, mWorldScale);
-		Common::FileIOHelper::LoadVector3(ifs, mWorldRotation);
+		Common::FileIOHelper::LoadVector3(ifs, ChunkKey::WORLD_POS, mWorldPosition);
+		Common::FileIOHelper::LoadVector3(ifs, ChunkKey::WORLD_SCALE, mWorldScale);
+		Common::FileIOHelper::LoadVector3(ifs, ChunkKey::WORLD_ROTATION, mWorldRotation);
 
 		SetWorldPosition(mWorldPosition);
 		SetWorldScale(mWorldScale);

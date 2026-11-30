@@ -140,9 +140,9 @@ namespace D3D11
 		float mBaseHeight;	  // height of all characters, will be normalized
 		int	  mNumCharacters; // number of characters in the font
 
-		Common::FTDS::HashMap<FontChar*>*	 mCharList;		// list of characters
-		int									 mNumKernings;	// the number of kernings
-		Common::FTDS::HashMap<FontKerning*>* mKerningsList; // list to hold kerning values
+		Common::FTDS::HashMap<int, FontChar*>*	 mCharList;		// list of characters
+		int										 mNumKernings;	// the number of kernings
+		Common::FTDS::HashMap<int, FontKerning*>* mKerningsList; // list to hold kerning values
 
 		float	   mLeftPadding;
 		float	   mTopPadding;

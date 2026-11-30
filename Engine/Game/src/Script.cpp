@@ -206,7 +206,7 @@ namespace
 			if (mInputDevice)
 				return;
 
-			Common::FTDS::HashMap<Common::IPlugin*>* plugins = Core::GetAvailablePlugins();
+			Common::FTDS::HashMap<Common::FTDS::String, Common::IPlugin*>* plugins = Core::GetAvailablePlugins();
 			if (!plugins)
 				return;
 
@@ -331,7 +331,7 @@ namespace Game
 
 /// @brief Publishes script factories exported by Game.dll.
 /// @param entries Receives one factory per script registered with Script::Add.
-FT_EXPORT void SetComponentFactory(Common::FTDS::HashMap<ComponentFactoryEntry>& entries) noexcept
+FT_EXPORT void SetComponentFactory(Common::FTDS::HashMap<Common::FTDS::String, ComponentFactoryEntry>& entries) noexcept
 {
 	for (size_t i = 0; i < gTypeCount; ++i)
 		entries.Insert(gTypes[i].Name, gTypes[i].Create);

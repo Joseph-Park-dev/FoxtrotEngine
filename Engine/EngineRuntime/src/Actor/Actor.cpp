@@ -9,6 +9,7 @@
 #include "Actor/Actor.h"
 
 #include <fstream>
+#include <string>
 
 #include "Actor/ActorData.h"
 #include "Scene/Scene.h"
@@ -388,17 +389,20 @@ namespace Core
 	/// @note Advances the stream position and updates the destination state.
 	void Actor::LoadProperties(std::ifstream& ifs)
 	{
-		Common::FileIOHelper::BeginDataPackLoad(ifs, Common::ChunkKey::ACTOR_PROPERTIES);
+		Common::FTDS::String properties(Common::ChunkKey::ACTOR_PROPERTIES);
+		Common::FileIOHelper::BeginDataPackLoad(ifs, properties);
 
-		// Load dummy child Actors which only stores their names.
-		size_t childCount = Common::FileIOHelper::BeginDataPackLoad(ifs, Common::ChunkKey::CHILD).first;
+		// Load dummy child Actors which only stores their ids.
+		Common::FTDS::String childPack(Common::ChunkKey::CHILD);
+		size_t childCount = Common::FileIOHelper::BeginDataPackLoad(ifs, childPack).first;
 
 		if (0 < childCount)
 		{
 			for (size_t i = 0; i < childCount; ++i)
 			{
 				int id = Common::ChunkKey::ID::INVALID;
-				Common::FileIOHelper::LoadInt(ifs, id);
+				Common::FTDS::String childKey(std::to_string(i).c_str());
+				Common::FileIOHelper::LoadInt(ifs, childKey, id);
 
 				// Placeholder only. Linking it now would recurse through SetParent/AddChild
 				// and the temporary actor would delete the placeholder in its destructor.
@@ -407,14 +411,27 @@ namespace Core
 			}
 		}
 
-		// Load dummmy parent Actors which only stores their names.
-		Common::FTDS::String parentID;
-		Common::FileIOHelper::LoadBasicString(ifs, parentID);
-		if (parentID.NotEqual(Common::ChunkKey::NullVal::NULL_OBJECT))
+		// Parent is saved as int when set, and as string NULL OBJECT otherwise.
+		Common::FTDS::String parentKey(Common::ChunkKey::PARENT);
+		Common::FTDS::String parentType;
+		Common::FileIOHelper::CopyUnconsumedFieldType(ifs, parentKey, parentType);
+		if (parentType.Equal("int"))
 		{
-			int	   id	   = std::stoi(parentID.C_Str());
+			int id = Common::ChunkKey::ID::INVALID;
+			Common::FileIOHelper::LoadInt(ifs, parentKey, id);
 			Actor* pending = DBG_NEW Actor(id);
 			mData->Parent  = pending;
+		}
+		else
+		{
+			Common::FTDS::String parentID;
+			Common::FileIOHelper::LoadBasicString(ifs, parentKey, parentID);
+			if (parentID.NotEqual(Common::ChunkKey::NullVal::NULL_OBJECT))
+			{
+				int	   id	   = std::stoi(parentID.C_Str());
+				Actor* pending = DBG_NEW Actor(id);
+				mData->Parent  = pending;
+			}
 		}
 
 		mData->LoadProperties(ifs);

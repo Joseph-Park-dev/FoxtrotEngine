@@ -83,13 +83,15 @@ namespace
 	void FT_CALL GetDLLList(Common::FTDS::Array<Common::FTDS::String>& list)
 	{
 		std::ifstream dllList = std::ifstream(DLL_LIST);
-		size_t		  count	  = Common::FileIOHelper::BeginDataPackLoad(dllList).first;
+		Common::FTDS::String pack("DLL List");
+		size_t count = Common::FileIOHelper::BeginDataPackLoad(dllList, pack).first;
 		list.Reserve(count);
 
 		Common::FTDS::String dll;
+		Common::FTDS::String key("DLL");
 		for (size_t i = 0; i < count; ++i)
 		{
-			Common::FileIOHelper::LoadBasicString(dllList, dll);
+			Common::FileIOHelper::LoadBasicString(dllList, key, dll);
 			list[i].Assign(dll);
 			dll.Clear();
 		}

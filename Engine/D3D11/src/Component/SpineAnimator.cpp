@@ -42,7 +42,7 @@ namespace D3D11
 
 	static Graphics::ICamera* GameCamera()
 	{
-		Common::FTDS::HashMap<Common::IPlugin*>* plugins = Core::GetAvailablePlugins();
+		Common::FTDS::HashMap<Common::FTDS::String, Common::IPlugin*>* plugins = Core::GetAvailablePlugins();
 		if (!plugins)
 			return nullptr;
 

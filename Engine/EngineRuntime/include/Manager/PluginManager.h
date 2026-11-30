@@ -14,7 +14,7 @@ namespace Core
 	constexpr const char* CREATE_PREFIX = "Create";
 
 	/// @brief Returns the runtime-owned plugin registry without creating a per-DLL singleton.
-	CORE_API Common::FTDS::HashMap<Common::IPlugin*>* GetAvailablePlugins();
+	CORE_API Common::FTDS::HashMap<Common::FTDS::String, Common::IPlugin*>* GetAvailablePlugins();
 
 #pragma warning(push)
 #pragma warning(disable : 4251)
@@ -61,7 +61,7 @@ namespace Core
 
 		/// @brief Returns the plugins used by this plugin manager.
 		/// @return Borrowed access to the plugins.
-		Common::FTDS::HashMap<Common::IPlugin*>* GetPlugins();
+		Common::FTDS::HashMap<Common::FTDS::String, Common::IPlugin*>* GetPlugins();
 
 	public:
 		/// @brief Provides an empty lifecycle or extension hook for this implementation.
@@ -70,7 +70,7 @@ namespace Core
 
 	private:
 		std::vector<Common::IPlugin*> mOrder;
-		Common::FTDS::HashMap<Common::IPlugin*>* mPlugins;
+		Common::FTDS::HashMap<Common::FTDS::String, Common::IPlugin*>* mPlugins;
 	};
 
 	extern "C"

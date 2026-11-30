@@ -730,7 +730,7 @@ namespace
 	}
 }
 
-FT_EXPORT void SetComponentFactory(Common::FTDS::HashMap<ComponentFactoryEntry>& entries) noexcept
+FT_EXPORT void SetComponentFactory(Common::FTDS::HashMap<Common::FTDS::String, ComponentFactoryEntry>& entries) noexcept
 {
 	entries.Insert(D3D11::ChunkKey::Animator::NAME, CreateComponent<D3D11::Animator>);
 	entries.Insert(D3D11::ChunkKey::MeshRenderer::NAME, CreateComponent<D3D11::MeshRenderer>);
@@ -741,7 +741,7 @@ FT_EXPORT void SetComponentFactory(Common::FTDS::HashMap<ComponentFactoryEntry>&
 
 /// @brief Registers graphics resource constructors exported by this module.
 /// @param entries Receives one factory per graphics resource pack key.
-FT_EXPORT void SetResourceFactory(Common::FTDS::HashMap<ResourceFactoryEntry>& entries) noexcept
+FT_EXPORT void SetResourceFactory(Common::FTDS::HashMap<Common::FTDS::String, ResourceFactoryEntry>& entries) noexcept
 {
 	entries.Insert(D3D11::FTSpriteAnimation::GetName(), CreateRegisteredResource<D3D11::FTSpriteAnimation>);
 	entries.Insert(D3D11::FTSpineAnimation::GetName(), CreateRegisteredResource<D3D11::FTSpineAnimation>);
@@ -774,9 +774,9 @@ extern "C"
 	D3D11_API Common::IComponent* CreateComponent(Common::IPlugin* plugin, Common::IActor* actor, Common::FTDS::String& name)
 	{
 		(void)plugin;
-		Common::FTDS::HashMap<ComponentFactoryEntry> entries(32);
+		Common::FTDS::HashMap<Common::FTDS::String, ComponentFactoryEntry> entries(32);
 		SetComponentFactory(entries);
-		Common::FTDS::Record<ComponentFactoryEntry>* record = entries.At(name);
+		Common::FTDS::Record<Common::FTDS::String, ComponentFactoryEntry>* record = entries.At(name);
 		if (!record || !record->Value())
 			return nullptr;
 		return record->Value()(actor);

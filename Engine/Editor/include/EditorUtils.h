@@ -206,7 +206,7 @@ namespace Editor
 				if (ImGui::Selectable("Not Assigned"))
 					currSelection.Assign(Common::ChunkKey::NullVal::NULL_OBJECT);
 
-				resPack->GetResMap()->IterateAllNodes([&](Common::FTDS::Record<FTRESOURCE>* node) {
+				resPack->GetResMap()->IterateAllNodes([&](Common::FTDS::Record<Common::FTDS::String, FTRESOURCE>* node) {
 					if (ImGui::Selectable(node->Key().C_Str()))
 					{
 						if (node->Key().NotEqual(Common::ChunkKey::NullVal::NULL_OBJECT))
@@ -239,7 +239,7 @@ namespace Editor
 		{
 			if (ImGui::TreeNode("Selection State: Single Selection"))
 			{
-				resPack->GetResMap()->IterateAllNodes([&](Common::FTDS::Record<FTRESOURCE*>* node) {
+				resPack->GetResMap()->IterateAllNodes([&](Common::FTDS::Record<Common::FTDS::String, FTRESOURCE*>* node) {
 					if (ImGui::Selectable(node->Key().C_Str()))
 					{
 						if (node->Key().NotEqual(Common::ChunkKey::NullVal::NULL_OBJECT))
@@ -278,7 +278,7 @@ namespace Editor
 		{
 			if (ImGui::TreeNode("Selection State: Single Selection"))
 			{
-				resPack->GetResMap()->IterateAllNodes([&](Common::FTDS::Record<FTRESOURCE*>* node) {
+				resPack->GetResMap()->IterateAllNodes([&](Common::FTDS::Record<Common::FTDS::String, FTRESOURCE*>* node) {
 					if (ImGui::Selectable(node->Key().C_Str()))
 					{
 						if (node->Key()->NotEqual(Common::ChunkKey::NullVal::NULL_OBJECT))

@@ -185,7 +185,7 @@ namespace Core
 			AddMaxActorID();
 		}
 
-		Common::FTDS::HashMap<Common::IActor*> actorWithIDs;
+		Common::FTDS::HashMap<int, Common::IActor*> actorWithIDs;
 		actorWithIDs.Reserve(scene->GetActors()->GetSize());
 
 		scene->Actors()->IterateArray([&](Common::IActor* actor) {
@@ -212,7 +212,7 @@ namespace Core
 
 			if (Common::IActor* placeholder = element->GetParent())
 			{
-				Common::FTDS::Record<Common::IActor*>* record = actorWithIDs.At(placeholder->GetID());
+				Common::FTDS::Record<int, Common::IActor*>* record = actorWithIDs.At(placeholder->GetID());
 				link.Parent = record ? record->Value() : nullptr;
 				if (placeholder->GetChildActors())
 					placeholder->GetChildActors()->Clear();
@@ -229,7 +229,7 @@ namespace Core
 					if (!placeholder)
 						continue;
 
-					Common::FTDS::Record<Common::IActor*>* record = actorWithIDs.At(placeholder->GetID());
+					Common::FTDS::Record<int, Common::IActor*>* record = actorWithIDs.At(placeholder->GetID());
 					if (record && record->Value())
 						link.Children.push_back(record->Value());
 					if (placeholder->GetChildActors())

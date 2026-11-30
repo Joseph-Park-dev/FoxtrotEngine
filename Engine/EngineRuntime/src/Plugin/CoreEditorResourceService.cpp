@@ -175,7 +175,7 @@ namespace Core
 
 /// @brief Registers CSV, JSON, text, and premade constructors exported by this module.
 /// @param entries Receives one factory per core resource pack key.
-FT_EXPORT void SetResourceFactory(Common::FTDS::HashMap<ResourceFactoryEntry>& entries) noexcept
+FT_EXPORT void SetResourceFactory(Common::FTDS::HashMap<Common::FTDS::String, ResourceFactoryEntry>& entries) noexcept
 {
 	entries.Insert(GenericData::FTCSV::GetName(), CreateRegisteredResource<GenericData::FTCSV>);
 	entries.Insert(GenericData::FTJSON::GetName(), CreateRegisteredResource<GenericData::FTJSON>);
@@ -189,7 +189,7 @@ FT_EXPORT void SetResourceFactory(Common::FTDS::HashMap<ResourceFactoryEntry>& e
 
 /// @brief Editor resource factories are unused by non-editor builds of this module.
 /// @param entries Receives one factory per core resource pack key.
-FT_EXPORT void SetResourceFactory(Common::FTDS::HashMap<ResourceFactoryEntry>&) noexcept
+FT_EXPORT void SetResourceFactory(Common::FTDS::HashMap<Common::FTDS::String, ResourceFactoryEntry>&) noexcept
 {
 }
 #endif // FOXTROT_EDITOR

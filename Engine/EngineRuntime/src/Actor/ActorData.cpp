@@ -19,14 +19,14 @@ namespace
 {
 	constexpr const char* DLL_LIST = ".\\DLL List.ftconfig";
 
-	using SetComponentFactoryFn = void(__cdecl*)(Common::FTDS::HashMap<ComponentFactoryEntry>&);
+	using SetComponentFactoryFn = void(__cdecl*)(Common::FTDS::HashMap<Common::FTDS::String, ComponentFactoryEntry>&);
 
 	/// @brief Resolves one loaded module and stores the component factories it exports.
 	/// @param name Module name without the .dll extension.
 	/// @param factories Receives one map per module that exports SetComponentFactory.
 	void QueryComponentModule(
 		const Common::FTDS::String& name,
-		Common::FTDS::DynamicArray<Common::FTDS::HashMap<ComponentFactoryEntry>*>& factories)
+		Common::FTDS::DynamicArray<Common::FTDS::HashMap<Common::FTDS::String, ComponentFactoryEntry>*>& factories)
 	{
 		if (name.IsEmpty())
 			return;
@@ -44,8 +44,8 @@ namespace
 		if (!setFactory)
 			return;
 
-		Common::FTDS::HashMap<ComponentFactoryEntry>* entries =
-			DBG_NEW Common::FTDS::HashMap<ComponentFactoryEntry>(32);
+		Common::FTDS::HashMap<Common::FTDS::String, ComponentFactoryEntry>* entries =
+			DBG_NEW Common::FTDS::HashMap<Common::FTDS::String, ComponentFactoryEntry>(32);
 		setFactory(*entries);
 		factories.PushBack(entries);
 	}
@@ -53,7 +53,7 @@ namespace
 	/// @brief Reads DLL List.ftconfig and caches each module's component factories.
 	/// @param factories Receives one map per module that exports SetComponentFactory.
 	void LoadImportedComponentFactories(
-		Common::FTDS::DynamicArray<Common::FTDS::HashMap<ComponentFactoryEntry>*>& factories)
+		Common::FTDS::DynamicArray<Common::FTDS::HashMap<Common::FTDS::String, ComponentFactoryEntry>*>& factories)
 	{
 		bool queriedGame = false;
 		auto query		 = [&](const Common::FTDS::String& name) {
@@ -518,7 +518,7 @@ namespace Common
 		std::pair<size_t, Common::FTDS::String> pack = Common::FileIOHelper::BeginDataPackLoad(ifs, components);
 		Components->Reserve(pack.first);
 
-		Common::FTDS::DynamicArray<Common::FTDS::HashMap<ComponentFactoryEntry>*> factories;
+		Common::FTDS::DynamicArray<Common::FTDS::HashMap<Common::FTDS::String, ComponentFactoryEntry>*> factories;
 		LoadImportedComponentFactories(factories);
 
 		Common::FTDS::DynamicArray<Common::FTDS::String> names;
@@ -530,7 +530,7 @@ namespace Common
 			ComponentFactoryEntry createComponent = nullptr;
 			for (size_t moduleIndex = 0; moduleIndex < factories.GetSize(); ++moduleIndex)
 			{
-				Common::FTDS::Record<ComponentFactoryEntry>* record = factories.At(moduleIndex)->At(compPack.second);
+				Common::FTDS::Record<Common::FTDS::String, ComponentFactoryEntry>* record = factories.At(moduleIndex)->At(compPack.second);
 				if (!record || !record->Value())
 					continue;
 				createComponent = record->Value();

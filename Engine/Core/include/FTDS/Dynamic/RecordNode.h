@@ -6,7 +6,7 @@ namespace Common
 	namespace FTDS
 	{
 		template <typename TYPE>
-		class RecordNode : public FTDS::Record<TYPE>
+		class RecordNode : public FTDS::Record<Common::FTDS::String, TYPE>
 		{
 		public:
 			/// @brief Returns the link used by this record node.
@@ -21,9 +21,9 @@ namespace Common
 			/// @brief Initializes a keyed record with no successor.
 			/// @param key Lookup key identifying the stored entry.
 			/// @param val Value to assign, insert, or process.
-			/// @note Initializes the Record<TYPE> base or delegates to its constructor.
+			/// @note Initializes the Record<Common::FTDS::String, TYPE> base or delegates to its constructor.
 			RecordNode(Common::FTDS::String key, TYPE val)
-				: Record<TYPE>(key, val)
+				: Record<Common::FTDS::String, TYPE>(key, val)
 				, mLink(nullptr)
 			{
 			}

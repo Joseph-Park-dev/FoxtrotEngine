@@ -241,12 +241,12 @@ namespace Core
 		if (!pack || !pack->GetResMap())
 			return nullptr;
 
-		Common::FTDS::HashMap<FTPremade*>* resources = pack->GetResMap();
+		Common::FTDS::HashMap<Common::FTDS::String, FTPremade*>* resources = pack->GetResMap();
 		if (resources->Capacity() == 0)
 			resources->Reserve(8);
 
 		Common::FTDS::String				 key(fileName);
-		Common::FTDS::Record<FTPremade*>*	 existing = resources->At(key);
+		Common::FTDS::Record<Common::FTDS::String, FTPremade*>*	 existing = resources->At(key);
 		if (existing && existing->Value())
 		{
 			Common::FTDS::String updatedPath(path);

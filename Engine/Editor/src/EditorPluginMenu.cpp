@@ -790,7 +790,7 @@ namespace Editor
 		ComponentRegistry::GetInstance()->FetchFromImportedDLLs();
 		if (mEditorPlugins)
 		{
-			using SetComponentFactoryFn = void(__cdecl*)(Common::FTDS::HashMap<ComponentFactoryEntry>&);
+			using SetComponentFactoryFn = void(__cdecl*)(Common::FTDS::HashMap<Common::FTDS::String, ComponentFactoryEntry>&);
 			for (size_t i = 0; i < mEditorPlugins->GetSize(); ++i)
 			{
 				EditorPluginModule* module = mEditorPlugins->At(i);

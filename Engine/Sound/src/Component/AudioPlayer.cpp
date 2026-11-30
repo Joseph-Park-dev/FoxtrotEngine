@@ -36,7 +36,7 @@ namespace Sound
 		return mOwner;
 	}
 
-	Common::FTDS::HashMap<FTSound*>* AudioPlayer::GetSounds()
+	Common::FTDS::HashMap<Common::FTDS::String, FTSound*>* AudioPlayer::GetSounds()
 	{
 		return mSounds;
 	}
@@ -47,7 +47,7 @@ namespace Sound
 			return;
 
 		Common::FTDS::String&				key		= *sound->GetFileName();
-		Common::FTDS::Record<FTSound*>*		existing = mSounds->At(key);
+		Common::FTDS::Record<Common::FTDS::String, FTSound*>*		existing = mSounds->At(key);
 		if (existing)
 		{
 #ifdef FOXTROT_EDITOR
@@ -90,7 +90,7 @@ namespace Sound
 		const bool named = !mTriggerKey.IsEmpty() && !mTriggerKey.Equal(Common::ChunkKey::NullVal::NULL_OBJECT);
 		if (named)
 		{
-			if (Common::FTDS::Record<FTSound*>* record = mSounds->At(mTriggerKey))
+			if (Common::FTDS::Record<Common::FTDS::String, FTSound*>* record = mSounds->At(mTriggerKey))
 			{
 				if (!record->Value())
 				{
@@ -174,7 +174,7 @@ namespace Sound
 
 	AudioPlayer::AudioPlayer(Common::IActor* owner)
 		: mOwner(owner)
-		, mSounds(DBG_NEW Common::FTDS::HashMap<FTSound*>(16))
+		, mSounds(DBG_NEW Common::FTDS::HashMap<Common::FTDS::String, FTSound*>(16))
 		, mTriggerKey()
 		, mTriggered(false)
 	{
@@ -275,7 +275,7 @@ namespace Sound
 		ResourceManager* resources = ResourceManager::GetInstance();
 		if (!resources || !resources->GetSounds() || !resources->GetSounds()->GetResMap())
 			return;
-		Common::FTDS::Record<FTSound*>* record = resources->GetSounds()->GetResMap()->At(mTriggerKey);
+		Common::FTDS::Record<Common::FTDS::String, FTSound*>* record = resources->GetSounds()->GetResMap()->At(mTriggerKey);
 		if (record && record->Value())
 			AddSound(record->Value());
 	}

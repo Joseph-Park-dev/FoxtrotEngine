@@ -38,7 +38,7 @@ namespace Sound
 
 		/// @brief Returns the sounds assigned to this player, keyed by file name.
 		/// @return Borrowed map. The player does not own the FTSound objects.
-		SOUND_API Common::FTDS::HashMap<FTSound*>* GetSounds();
+		SOUND_API Common::FTDS::HashMap<Common::FTDS::String, FTSound*>* GetSounds();
 
 		/// @brief Inserts a borrowed sound into this player's map.
 		/// @param sound Sound owned by the Sound resource manager.
@@ -72,7 +72,7 @@ namespace Sound
 
 	private:
 		Common::IActor*					   mOwner;
-		Common::FTDS::HashMap<FTSound*>*   mSounds;
+		Common::FTDS::HashMap<Common::FTDS::String, FTSound*>*   mSounds;
 		Common::FTDS::String			   mTriggerKey;
 		bool							   mTriggered;
 

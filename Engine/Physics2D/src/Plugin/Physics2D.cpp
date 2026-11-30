@@ -372,7 +372,7 @@ namespace
 	}
 }
 
-FT_EXPORT void SetComponentFactory(Common::FTDS::HashMap<ComponentFactoryEntry>& entries) noexcept
+FT_EXPORT void SetComponentFactory(Common::FTDS::HashMap<Common::FTDS::String, ComponentFactoryEntry>& entries) noexcept
 {
 	entries.Insert(Physics2D::ChunkKey::Rigidbody2D::NAME, CreateComponent<Physics2D::Rigidbody2D>);
 	entries.Insert(Physics2D::ChunkKey::BoxCollider2D::NAME, CreateComponent<Physics2D::BoxCollider2D>);
@@ -394,9 +394,9 @@ extern "C"
 	PHYSICS2D_API Common::IComponent* CreateComponent(Common::IPlugin* plugin, Common::IActor* actor, Common::FTDS::String& name)
 	{
 		(void)plugin;
-		Common::FTDS::HashMap<ComponentFactoryEntry> entries(32);
+		Common::FTDS::HashMap<Common::FTDS::String, ComponentFactoryEntry> entries(32);
 		SetComponentFactory(entries);
-		Common::FTDS::Record<ComponentFactoryEntry>* record = entries.At(name);
+		Common::FTDS::Record<Common::FTDS::String, ComponentFactoryEntry>* record = entries.At(name);
 		if (!record || !record->Value())
 			return nullptr;
 		return record->Value()(actor);

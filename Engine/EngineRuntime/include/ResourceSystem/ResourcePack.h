@@ -72,7 +72,7 @@ namespace Common
 	public:
 		/// @brief Returns the res map used by this resource pack.
 		/// @return Borrowed access to the res map.
-		Common::FTDS::HashMap<FTRESOURCE*>* GetResMap()
+		Common::FTDS::HashMap<Common::FTDS::String, FTRESOURCE*>* GetResMap()
 		{
 			return mResources;
 		}
@@ -85,7 +85,7 @@ namespace Common
 			if (key.Equal(Common::ChunkKey::NullVal::NULL_OBJECT))
 				return nullptr;
 
-			FTDS::Record<FTRESOURCE*>* rec = mResources->At(key);
+			FTDS::Record<Common::FTDS::String, FTRESOURCE*>* rec = mResources->At(key);
 			if (!rec)
 			{
 				Common::Debug::LogError(__LINE__, __FILE__, "Resource is NULL");
@@ -102,7 +102,7 @@ namespace Common
 			if (FTDS::StringEqual(key, Common::ChunkKey::NullVal::NULL_OBJECT))
 				return nullptr;
 
-			FTDS::Record<FTRESOURCE*>* rec = mResources->At(key);
+			FTDS::Record<Common::FTDS::String, FTRESOURCE*>* rec = mResources->At(key);
 			if (!rec)
 			{
 				Common::Debug::LogError(__LINE__, __FILE__, "Resource is NULL");
@@ -131,7 +131,7 @@ namespace Common
 		/// @brief Initializes an empty resource registry with the requested capacity.
 		/// @param resCount Initial capacity of the resource registry.
 		ResourcePack(size_t resCount)
-			: mResources(DBG_NEW Common::FTDS::HashMap<FTRESOURCE*>(resCount))
+			: mResources(DBG_NEW Common::FTDS::HashMap<Common::FTDS::String, FTRESOURCE*>(resCount))
 		{
 		}
 
@@ -146,7 +146,7 @@ namespace Common
 		}
 
 	private:
-		Common::FTDS::HashMap<FTRESOURCE*>* mResources;
+		Common::FTDS::HashMap<Common::FTDS::String, FTRESOURCE*>* mResources;
 
 	private:
 		/// @brief Load single resource from .chunk
@@ -221,14 +221,14 @@ namespace Common
 			// FTResource::LoadProperties reads that pair as path, then file name.
 			struct EntryReader
 			{
-				Common::FTDS::HashMap<FTRESOURCE*>*			 Resources;
-				Common::FTDS::HashMap<ResourceFactoryEntry>* Factories;
+				Common::FTDS::HashMap<Common::FTDS::String, FTRESOURCE*>*			 Resources;
+				Common::FTDS::HashMap<Common::FTDS::String, ResourceFactoryEntry>* Factories;
 				ResourceFactoryEntry						 PackFactory;
 				void*										 Renderer;
 
 				EntryReader(
-					Common::FTDS::HashMap<FTRESOURCE*>*			 resources,
-					Common::FTDS::HashMap<ResourceFactoryEntry>* factories,
+					Common::FTDS::HashMap<Common::FTDS::String, FTRESOURCE*>*			 resources,
+					Common::FTDS::HashMap<Common::FTDS::String, ResourceFactoryEntry>* factories,
 					ResourceFactoryEntry						 packFactory,
 					void*										 renderer)
 					: Resources(resources)
@@ -358,7 +358,7 @@ namespace Common
 					if (fileName.IsEmpty())
 						return;
 
-					Common::FTDS::Record<FTRESOURCE*>* existing = Resources->At(fileName);
+					Common::FTDS::Record<Common::FTDS::String, FTRESOURCE*>* existing = Resources->At(fileName);
 					if (existing && existing->Value())
 					{
 						existing->Value()->AddRefCount();
@@ -389,7 +389,7 @@ namespace Common
 
 					assert(0 < Resources->Capacity());
 					Resources->Insert(*createdName, created);
-					Common::FTDS::Record<FTRESOURCE*>* stored = Resources->At(*createdName);
+					Common::FTDS::Record<Common::FTDS::String, FTRESOURCE*>* stored = Resources->At(*createdName);
 					if (!stored || stored->Value() != created)
 					{
 						delete created;
@@ -402,7 +402,7 @@ namespace Common
 				{
 					if (!Factories)
 						return PackFactory;
-					Common::FTDS::Record<ResourceFactoryEntry>* record = Factories->At(key);
+					Common::FTDS::Record<Common::FTDS::String, ResourceFactoryEntry>* record = Factories->At(key);
 					if (record && record->Value())
 						return record->Value();
 					return PackFactory;
@@ -459,7 +459,7 @@ namespace Common
 			if (mResources->GetSize() == 0 && mResources->Capacity() < count)
 				mResources->Reserve(count);
 
-			using SetResourceFactoryFn = void(__cdecl*)(Common::FTDS::HashMap<ResourceFactoryEntry>&);
+			using SetResourceFactoryFn = void(__cdecl*)(Common::FTDS::HashMap<Common::FTDS::String, ResourceFactoryEntry>&);
 			SetResourceFactoryFn setFactory = nullptr;
 			if (!module)
 			{
@@ -472,14 +472,14 @@ namespace Common
 					Common::Debug::LogError(__LINE__, __FILE__, "SetResourceFactory is NULL");
 			}
 
-			Common::FTDS::HashMap<ResourceFactoryEntry> entries(32);
+			Common::FTDS::HashMap<Common::FTDS::String, ResourceFactoryEntry> entries(32);
 			ResourceFactoryEntry						packFactory = nullptr;
-			Common::FTDS::HashMap<ResourceFactoryEntry>* factories	 = nullptr;
+			Common::FTDS::HashMap<Common::FTDS::String, ResourceFactoryEntry>* factories	 = nullptr;
 			if (setFactory)
 			{
 				setFactory(entries);
 				factories = &entries;
-				Common::FTDS::Record<ResourceFactoryEntry>* record = entries.At(FTRESOURCE::GetName());
+				Common::FTDS::Record<Common::FTDS::String, ResourceFactoryEntry>* record = entries.At(FTRESOURCE::GetName());
 				if (record)
 					packFactory = record->Value();
 			}

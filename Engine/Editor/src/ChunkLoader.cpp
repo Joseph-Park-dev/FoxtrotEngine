@@ -288,7 +288,7 @@ namespace Editor
 			AddMaxActorID();
 		}
 
-		Common::FTDS::HashMap<EditorElement*> actorWithIDs;
+		Common::FTDS::HashMap<int, EditorElement*> actorWithIDs;
 		actorWithIDs.Reserve(scene->Actors()->GetSize());
 
 		Common::FTDS::DynamicArray<IActor*>* actors = scene->Actors();
@@ -321,7 +321,7 @@ namespace Editor
 
 			if (Common::IActor* placeholder = element->GetParent())
 			{
-				Common::FTDS::Record<EditorElement*>* record = actorWithIDs.At(placeholder->GetID());
+				Common::FTDS::Record<int, EditorElement*>* record = actorWithIDs.At(placeholder->GetID());
 				link.Parent = record ? record->Value() : nullptr;
 				if (placeholder->GetChildActors())
 					placeholder->GetChildActors()->Clear();
@@ -338,7 +338,7 @@ namespace Editor
 					if (!placeholder)
 						continue;
 
-					Common::FTDS::Record<EditorElement*>* record = actorWithIDs.At(placeholder->GetID());
+					Common::FTDS::Record<int, EditorElement*>* record = actorWithIDs.At(placeholder->GetID());
 					if (record && record->Value())
 						link.Children.push_back(record->Value());
 					if (placeholder->GetChildActors())

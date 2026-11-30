@@ -27,7 +27,7 @@ namespace Editor
 		/// @brief Returns the component factories collected from imported DLLs.
 		/// @return Borrowed map keyed by component name.
 		/// @note The map owns its record nodes. Values are function pointers and must not be deleted.
-		Common::FTDS::HashMap<ComponentFactoryEntry>& GetComponentFactories();
+		Common::FTDS::HashMap<Common::FTDS::String, ComponentFactoryEntry>& GetComponentFactories();
 
 		/// <summary>
 		/// Reads the project DLL list and asks each loaded module for the components it can create.
@@ -36,7 +36,7 @@ namespace Editor
 		void FetchFromImportedDLLs();
 
 	private:
-		Common::FTDS::HashMap<ComponentFactoryEntry> mComponentFactories;
+		Common::FTDS::HashMap<Common::FTDS::String, ComponentFactoryEntry> mComponentFactories;
 
 		/// @brief Resolves one imported module and merges its component factories into the registry.
 		/// @param name Module name without the .dll extension.

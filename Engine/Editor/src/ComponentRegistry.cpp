@@ -27,7 +27,7 @@ namespace Editor
 {
 	/// @brief Returns the component factories collected from imported DLLs.
 	/// @return Borrowed map keyed by component name.
-	Common::FTDS::HashMap<ComponentFactoryEntry>& ComponentRegistry::GetComponentFactories()
+	Common::FTDS::HashMap<Common::FTDS::String, ComponentFactoryEntry>& ComponentRegistry::GetComponentFactories()
 	{
 		return mComponentFactories;
 	}
@@ -48,7 +48,7 @@ namespace Editor
 		if (!module)
 			return;
 
-		using SetComponentFactoryFn = void(__cdecl*)(Common::FTDS::HashMap<ComponentFactoryEntry>&);
+		using SetComponentFactoryFn = void(__cdecl*)(Common::FTDS::HashMap<Common::FTDS::String, ComponentFactoryEntry>&);
 		auto setFactory				= reinterpret_cast<SetComponentFactoryFn>(GetProcAddress(module, "SetComponentFactory"));
 		if (!setFactory)
 			return;

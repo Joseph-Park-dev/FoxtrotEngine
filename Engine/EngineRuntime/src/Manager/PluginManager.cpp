@@ -29,8 +29,9 @@ namespace
 		}
 	}
 
-	Core::PluginReloader gPluginReloader = nullptr;
-	Core::PluginReloader gPluginUnloader = nullptr;
+	Core::PluginReloader		 gPluginReloader	 = nullptr;
+	Core::PluginPathReloader gPluginPathReloader = nullptr;
+	Core::PluginReloader		 gPluginUnloader	 = nullptr;
 }
 
 namespace Core
@@ -188,6 +189,11 @@ namespace Core
 		gPluginReloader = reloader;
 	}
 
+	extern "C" void FT_CALL SetPluginPathReloader(PluginPathReloader reloader) noexcept
+	{
+		gPluginPathReloader = reloader;
+	}
+
 	extern "C" Foxtrot::Status FT_CALL ReloadPluginModule(const char* moduleName) noexcept
 	{
 		if (!moduleName)
@@ -195,6 +201,15 @@ namespace Core
 		if (!gPluginReloader)
 			return Foxtrot::Status::Failed;
 		return gPluginReloader(moduleName);
+	}
+
+	extern "C" Foxtrot::Status FT_CALL ReloadPluginModuleFromFile(const char* moduleName, const wchar_t* filePath) noexcept
+	{
+		if (!moduleName || !filePath || !filePath[0])
+			return Foxtrot::Status::InvalidArgument;
+		if (!gPluginPathReloader)
+			return Foxtrot::Status::Failed;
+		return gPluginPathReloader(moduleName, filePath);
 	}
 
 	extern "C" void FT_CALL SetPluginUnloader(PluginReloader unloader) noexcept

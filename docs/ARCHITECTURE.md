@@ -1,5 +1,7 @@
 # Foxtrot DLL architecture
 
+> **Agents:** Start at [`docs/agent/INDEX.md`](agent/INDEX.md) for on-demand context; read only the sections below that match your task. Full architecture is token-heavy.
+
 ## Projects and ownership
 
 The solution separates the former Core implementation from the foundational Core

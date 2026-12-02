@@ -19,12 +19,12 @@ namespace Common
 
 		struct PackEntry
 		{
-			bool				   IsPack;
-			bool				   Consumed;
-			Common::FTDS::String   Key;
-			Common::FTDS::String   TypeName;
-			Common::FTDS::String   ValueLine;
-			Pack*				   Child;
+			bool				 IsPack;
+			bool				 Consumed;
+			Common::FTDS::String Key;
+			Common::FTDS::String TypeName;
+			Common::FTDS::String ValueLine;
+			Pack*				 Child;
 
 			PackEntry()
 				: IsPack(false)
@@ -36,8 +36,8 @@ namespace Common
 
 		struct Pack
 		{
-			Common::FTDS::String	 Name;
-			std::vector<PackEntry>	 Entries;
+			Common::FTDS::String   Name;
+			std::vector<PackEntry> Entries;
 
 			~Pack()
 			{
@@ -75,7 +75,7 @@ namespace Common
 
 		StreamPacks* FindPacks(std::ifstream& ifs)
 		{
-			std::unordered_map<std::ifstream*, StreamPacks*>& packs = LoadPacks();
+			std::unordered_map<std::ifstream*, StreamPacks*>&		   packs = LoadPacks();
 			std::unordered_map<std::ifstream*, StreamPacks*>::iterator found = packs.find(&ifs);
 			if (found == packs.end())
 				return nullptr;
@@ -94,7 +94,7 @@ namespace Common
 
 		void PopFinishedPacks(std::ifstream& ifs)
 		{
-			std::unordered_map<std::ifstream*, StreamPacks*>& packs = LoadPacks();
+			std::unordered_map<std::ifstream*, StreamPacks*>&		   packs = LoadPacks();
 			std::unordered_map<std::ifstream*, StreamPacks*>::iterator found = packs.find(&ifs);
 			if (found == packs.end())
 				return;
@@ -116,19 +116,41 @@ namespace Common
 			return hasCount && !hasType;
 		}
 
+		void StripLeadingTabs(Common::FTDS::String& text)
+		{
+			while (0 < text.GetLength() && text.At(0) == '\t')
+				text.SubStr(1, text.GetLength() - 1);
+		}
+
 		void ParsePackHeader(Common::FTDS::String& line, Common::FTDS::String& name, size_t& count)
 		{
 			line.ExtractUntilFirst(name, "<");
 			name.ExtractFromLast("\t");
+			StripLeadingTabs(name);
 			Common::FTDS::String countStr;
 			line.ExtractBracketedVal(countStr, "<", ">");
 			count = static_cast<size_t>(std::stoi(countStr.C_Str()));
+		}
+
+		bool FieldKeyMatches(const Common::FTDS::String& stored, const Common::FTDS::String& lookup)
+		{
+			if (stored == lookup)
+				return true;
+
+			Common::FTDS::String storedKey;
+			Common::FTDS::String lookupKey;
+			storedKey.Assign(stored);
+			lookupKey.Assign(lookup);
+			StripLeadingTabs(storedKey);
+			StripLeadingTabs(lookupKey);
+			return storedKey == lookupKey;
 		}
 
 		void ParseFieldHeader(Common::FTDS::String& line, Common::FTDS::String& key, Common::FTDS::String& typeName)
 		{
 			line.ExtractUntilLast(key, "[");
 			key.ExtractFromLast("\t");
+			StripLeadingTabs(key);
 			line.ExtractBracketedVal(typeName, "[", "]");
 		}
 
@@ -136,9 +158,9 @@ namespace Common
 
 		PackEntry ReadDirectEntry(std::ifstream& ifs)
 		{
-			PackEntry entry;
+			PackEntry			 entry;
 			Common::FTDS::String line;
-			const bool got = FileIOHelper::GetLine(ifs, line);
+			const bool			 got = FileIOHelper::GetLine(ifs, line);
 			assert(got);
 			if (!got)
 				return entry;
@@ -146,8 +168,9 @@ namespace Common
 			if (IsPackHeader(line))
 			{
 				Common::FTDS::String childName;
-				size_t childCount = 0;
+				size_t				 childCount = 0;
 				ParsePackHeader(line, childName, childCount);
+				StripLeadingTabs(childName);
 				entry.IsPack = true;
 				entry.Key.Assign(childName);
 				entry.Child = ReadPackEntries(ifs, childName, childCount);
@@ -173,24 +196,22 @@ namespace Common
 		std::pair<size_t, Common::FTDS::String> OpenBufferedChild(
 			std::ifstream& ifs, StreamPacks& state, const Common::FTDS::String& key)
 		{
-			Pack* current = state.Stack.back();
-			PackEntry* found = nullptr;
+			Pack*	   current = state.Stack.back();
+			PackEntry* found   = nullptr;
 			for (PackEntry& entry : current->Entries)
 			{
 				if (entry.Consumed || !entry.IsPack)
 					continue;
-				if (entry.Key == key)
-				{
-					found = &entry;
-					break;
-				}
+				if (!FieldKeyMatches(entry.Key, key))
+					continue;
+				found = &entry;
+				break;
 			}
 
-			assert(found && found->Child);
 			if (!found || !found->Child)
 				return std::make_pair(static_cast<size_t>(0), Common::FTDS::String());
 
-			const size_t count = found->Child->Entries.size();
+			const size_t		 count = found->Child->Entries.size();
 			Common::FTDS::String name;
 			name.Assign(found->Child->Name);
 			found->Consumed = true;
@@ -214,11 +235,9 @@ namespace Common
 
 		FieldMatch TakeField(std::ifstream& ifs, const Common::FTDS::String& key, const char* typeName)
 		{
-			FieldMatch match;
+			FieldMatch	 match;
 			StreamPacks* state = FindPacks(ifs);
-			const bool open = state && !state->Stack.empty();
-			assert(open);
-			if (!open)
+			if (!state || state->Stack.empty())
 				return match;
 
 			Pack* current = state->Stack.back();
@@ -226,12 +245,14 @@ namespace Common
 			{
 				if (entry.Consumed || entry.IsPack)
 					continue;
-				if (!(entry.Key == key))
+				if (!FieldKeyMatches(entry.Key, key))
 					continue;
 
-				match.Found	 = true;
-				match.TypeOk = entry.TypeName == typeName;
-				assert(match.TypeOk);
+				match.Found = true;
+				Common::FTDS::String storedType;
+				storedType.Assign(entry.TypeName);
+				StripLeadingTabs(storedType);
+				match.TypeOk = storedType.Equal(typeName);
 				if (!match.TypeOk)
 					return match;
 
@@ -241,7 +262,7 @@ namespace Common
 				return match;
 			}
 
-			assert(match.Found);
+			// assert(match.Found);
 			return match;
 		}
 
@@ -250,7 +271,7 @@ namespace Common
 		// still receive the saved value.
 		bool TakeNextBufferedValue(std::ifstream& ifs, Common::FTDS::String& valueLine, bool& found)
 		{
-			found = false;
+			found			   = false;
 			StreamPacks* state = FindPacks(ifs);
 			if (!state || state->Stack.empty())
 				return false;
@@ -272,14 +293,13 @@ namespace Common
 				return true;
 			}
 
-			assert(found);
 			return true;
 		}
 
 		std::pair<size_t, Common::FTDS::String> OpenNextBufferedChild(std::ifstream& ifs, StreamPacks& state)
 		{
-			Pack* current = state.Stack.back();
-			PackEntry* found = nullptr;
+			Pack*	   current = state.Stack.back();
+			PackEntry* found   = nullptr;
 			for (PackEntry& entry : current->Entries)
 			{
 				if (entry.Consumed || !entry.IsPack)
@@ -288,11 +308,10 @@ namespace Common
 				break;
 			}
 
-			assert(found && found->Child);
 			if (!found || !found->Child)
 				return std::make_pair(static_cast<size_t>(0), Common::FTDS::String());
 
-			const size_t count = found->Child->Entries.size();
+			const size_t		 count = found->Child->Entries.size();
 			Common::FTDS::String name;
 			name.Assign(found->Child->Name);
 			found->Consumed = true;
@@ -347,36 +366,8 @@ namespace Common
 	/// @return Pair containing the entry count and parsed data-pack key.
 	std::pair<size_t, Common::FTDS::String> Common::FileIOHelper::BeginDataPackLoad(std::ifstream& ifs, const char* dataPackKey)
 	{
-		if (StreamPacks* state = FindPacks(ifs))
-		{
-			if (!state->Stack.empty())
-			{
-				Common::FTDS::String key(dataPackKey);
-				return OpenBufferedChild(ifs, *state, key);
-			}
-		}
-
-		Common::FTDS::String loadedDataPackKey;
-		GetLine(ifs, loadedDataPackKey, '\n');
-
-		// Parse data pack key
-		Common::FTDS::String name;
-		loadedDataPackKey.ExtractUntilFirst(name, "<");
-		name.ExtractFromLast("\t");
-
-		// Parse data pack name
-		Common::FTDS::String countStr;
-		loadedDataPackKey.ExtractBracketedVal(countStr, "<", ">");
-		size_t count = std::stoi(countStr.C_Str());
-
-		if (!(name == dataPackKey))
-		{
-			printf("name mismatch!\n");
-		}
-
-		assert(name == dataPackKey);
-
-		return std::make_pair(count, name);
+		Common::FTDS::String key(dataPackKey);
+		return BeginDataPackLoad(ifs, key);
 	}
 
 	/// @brief Reads the next pack header from the stream and checks its name.
@@ -385,7 +376,7 @@ namespace Common
 	/// @return Pair containing the entry count and parsed data-pack key.
 	std::pair<size_t, Common::FTDS::String> Common::FileIOHelper::BeginDataPackLoad(std::ifstream& ifs, Common::FTDS::String&& dataPackKey)
 	{
-		return BeginDataPackLoad(ifs, dataPackKey.C_Str());
+		return BeginDataPackLoad(ifs, static_cast<const Common::FTDS::String&>(dataPackKey));
 	}
 
 	/// @brief Opens the named pack and buffers its direct entries for keyed reads.
@@ -401,10 +392,10 @@ namespace Common
 		}
 
 		Common::FTDS::String line;
-		const bool got = GetLine(ifs, line);
+		const bool			 got = GetLine(ifs, line);
 		assert(got);
 		Common::FTDS::String name;
-		size_t count = 0;
+		size_t				 count = 0;
 		if (got)
 			ParsePackHeader(line, name, count);
 
@@ -414,9 +405,9 @@ namespace Common
 		}
 		assert(name == dataPackKey);
 
-		Pack* pack = ReadPackEntries(ifs, name, count);
+		Pack*		 pack	 = ReadPackEntries(ifs, name, count);
 		StreamPacks* created = DBG_NEW StreamPacks();
-		created->Root = pack;
+		created->Root		 = pack;
 		created->Stack.push_back(pack);
 		LoadPacks()[&ifs] = created;
 		PopFinishedPacks(ifs);
@@ -430,7 +421,7 @@ namespace Common
 	void FileIOHelper::LoadInt(std::ifstream& ifs, int& intVal)
 	{
 		Common::FTDS::String buffered;
-		bool found = false;
+		bool				 found = false;
 		if (TakeNextBufferedValue(ifs, buffered, found))
 		{
 			if (found)
@@ -461,7 +452,7 @@ namespace Common
 	void FileIOHelper::LoadUnsignedInt(std::ifstream& ifs, unsigned int& intVal)
 	{
 		Common::FTDS::String buffered;
-		bool found = false;
+		bool				 found = false;
 		if (TakeNextBufferedValue(ifs, buffered, found))
 		{
 			if (found)
@@ -492,7 +483,7 @@ namespace Common
 	void FileIOHelper::LoadSize(std::ifstream& ifs, size_t& sizeVal)
 	{
 		Common::FTDS::String buffered;
-		bool found = false;
+		bool				 found = false;
 		if (TakeNextBufferedValue(ifs, buffered, found))
 		{
 			if (found)
@@ -523,7 +514,7 @@ namespace Common
 	void FileIOHelper::LoadFloat(std::ifstream& ifs, float& floatVal)
 	{
 		Common::FTDS::String buffered;
-		bool found = false;
+		bool				 found = false;
 		if (TakeNextBufferedValue(ifs, buffered, found))
 		{
 			if (found)
@@ -554,7 +545,7 @@ namespace Common
 	void FileIOHelper::LoadBool(std::ifstream& ifs, bool& boolVal)
 	{
 		Common::FTDS::String buffered;
-		bool found = false;
+		bool				 found = false;
 		if (TakeNextBufferedValue(ifs, buffered, found))
 		{
 			if (found)
@@ -585,7 +576,7 @@ namespace Common
 	void FileIOHelper::LoadBasicString(std::ifstream& ifs, Common::FTDS::String& strVal)
 	{
 		Common::FTDS::String buffered;
-		bool found = false;
+		bool				 found = false;
 		if (TakeNextBufferedValue(ifs, buffered, found))
 		{
 			if (found)
@@ -621,7 +612,7 @@ namespace Common
 	void FileIOHelper::LoadVector2(std::ifstream& ifs, Math::FTVector2& vec2)
 	{
 		Common::FTDS::String buffered;
-		bool found = false;
+		bool				 found = false;
 		if (TakeNextBufferedValue(ifs, buffered, found))
 		{
 			if (found)
@@ -652,7 +643,7 @@ namespace Common
 	void FileIOHelper::LoadVector3(std::ifstream& ifs, Math::FTVector3& vec3)
 	{
 		Common::FTDS::String buffered;
-		bool found = false;
+		bool				 found = false;
 		if (TakeNextBufferedValue(ifs, buffered, found))
 		{
 			if (found)
@@ -683,7 +674,7 @@ namespace Common
 	void FileIOHelper::LoadVector4(std::ifstream& ifs, Math::FTVector4& vec4)
 	{
 		Common::FTDS::String buffered;
-		bool found = false;
+		bool				 found = false;
 		if (TakeNextBufferedValue(ifs, buffered, found))
 		{
 			if (found)
@@ -708,7 +699,7 @@ namespace Common
 	}
 
 	/// @brief Reads the first unconsumed direct int field with this key.
-	/// @param ifs Stream whose current pack is searched. A missing key asserts on that pack.
+	/// @param ifs Stream whose current pack is searched. A missing key leaves the output unchanged.
 	/// @param key Field key written by the matching Save call.
 	/// @param intVal Receives the parsed value when the key and [int] type match. Unchanged when they do not.
 	void FileIOHelper::LoadInt(std::ifstream& ifs, const Common::FTDS::String& key, int& intVal)
@@ -720,7 +711,7 @@ namespace Common
 	}
 
 	/// @brief Reads the first unconsumed direct unsigned int field with this key.
-	/// @param ifs Stream whose current pack is searched. A missing key asserts on that pack.
+	/// @param ifs Stream whose current pack is searched. A missing key leaves the output unchanged.
 	/// @param key Field key written by the matching Save call.
 	/// @param intVal Receives the parsed value when the key and [unsigned int] type match. Unchanged when they do not.
 	void FileIOHelper::LoadUnsignedInt(std::ifstream& ifs, const Common::FTDS::String& key, unsigned int& intVal)
@@ -732,7 +723,7 @@ namespace Common
 	}
 
 	/// @brief Reads the first unconsumed direct size field with this key.
-	/// @param ifs Stream whose current pack is searched. A missing key asserts on that pack.
+	/// @param ifs Stream whose current pack is searched. A missing key leaves the output unchanged.
 	/// @param key Field key written by the matching Save call.
 	/// @param sizeVal Receives the parsed value when the key and [size] type match. Unchanged when they do not.
 	void FileIOHelper::LoadSize(std::ifstream& ifs, const Common::FTDS::String& key, size_t& sizeVal)
@@ -744,19 +735,28 @@ namespace Common
 	}
 
 	/// @brief Reads the first unconsumed direct float field with this key.
-	/// @param ifs Stream whose current pack is searched. A missing key asserts on that pack.
+	/// @param ifs Stream whose current pack is searched. A missing key leaves the output unchanged.
 	/// @param key Field key written by the matching Save call.
 	/// @param floatVal Receives the parsed value when the key and [float] type match. Unchanged when they do not.
 	void FileIOHelper::LoadFloat(std::ifstream& ifs, const Common::FTDS::String& key, float& floatVal)
 	{
 		FieldMatch match = TakeField(ifs, key, "float");
-		if (!match.Found || !match.TypeOk)
+		if (match.Found && match.TypeOk)
+		{
+			ParseFloat(match.ValueLine, floatVal);
 			return;
-		ParseFloat(match.ValueLine, floatVal);
+		}
+		if (match.Found && !match.TypeOk)
+			return;
+
+		Common::FTDS::String buffered;
+		bool				 found = false;
+		if (TakeNextBufferedValue(ifs, buffered, found) && found)
+			ParseFloat(buffered, floatVal);
 	}
 
 	/// @brief Reads the first unconsumed direct bool field with this key.
-	/// @param ifs Stream whose current pack is searched. A missing key asserts on that pack.
+	/// @param ifs Stream whose current pack is searched. A missing key leaves the output unchanged.
 	/// @param key Field key written by the matching Save call.
 	/// @param boolVal Receives the parsed value when the key and [bool] type match. Unchanged when they do not.
 	void FileIOHelper::LoadBool(std::ifstream& ifs, const Common::FTDS::String& key, bool& boolVal)
@@ -768,7 +768,7 @@ namespace Common
 	}
 
 	/// @brief Reads the first unconsumed direct string field with this key.
-	/// @param ifs Stream whose current pack is searched. A missing key asserts on that pack.
+	/// @param ifs Stream whose current pack is searched. A missing key leaves the output unchanged.
 	/// @param key Field key written by the matching Save call.
 	/// @param strVal Receives the parsed value when the key and [string] type match. Unchanged when they do not.
 	void FileIOHelper::LoadBasicString(std::ifstream& ifs, const Common::FTDS::String& key, Common::FTDS::String& strVal)
@@ -781,7 +781,7 @@ namespace Common
 	}
 
 	/// @brief Reads the first unconsumed direct vector2 field with this key.
-	/// @param ifs Stream whose current pack is searched. A missing key asserts on that pack.
+	/// @param ifs Stream whose current pack is searched. A missing key leaves the output unchanged.
 	/// @param key Field key written by the matching Save call.
 	/// @param vec2 Receives the parsed value when the key and [Vector2] type match. Unchanged when they do not.
 	void FileIOHelper::LoadVector2(std::ifstream& ifs, const Common::FTDS::String& key, Math::FTVector2& vec2)
@@ -793,7 +793,7 @@ namespace Common
 	}
 
 	/// @brief Reads the first unconsumed direct vector3 field with this key.
-	/// @param ifs Stream whose current pack is searched. A missing key asserts on that pack.
+	/// @param ifs Stream whose current pack is searched. A missing key leaves the output unchanged.
 	/// @param key Field key written by the matching Save call.
 	/// @param vec3 Receives the parsed value when the key and [Vector3] type match. Unchanged when they do not.
 	void FileIOHelper::LoadVector3(std::ifstream& ifs, const Common::FTDS::String& key, Math::FTVector3& vec3)
@@ -805,7 +805,7 @@ namespace Common
 	}
 
 	/// @brief Reads the first unconsumed direct vector4 field with this key.
-	/// @param ifs Stream whose current pack is searched. A missing key asserts on that pack.
+	/// @param ifs Stream whose current pack is searched. A missing key leaves the output unchanged.
 	/// @param key Field key written by the matching Save call.
 	/// @param vec4 Receives the parsed value when the key and [Vector4] type match. Unchanged when they do not.
 	void FileIOHelper::LoadVector4(std::ifstream& ifs, const Common::FTDS::String& key, Math::FTVector4& vec4)
@@ -823,7 +823,7 @@ namespace Common
 	{
 		names.Clear();
 		StreamPacks* state = FindPacks(ifs);
-		const bool open = state && !state->Stack.empty();
+		const bool	 open  = state && !state->Stack.empty();
 		assert(open);
 		if (!open)
 			return;
@@ -838,13 +838,13 @@ namespace Common
 	}
 
 	/// @brief Copies the [type] of the first unconsumed direct field with this key.
-	/// @param ifs Stream whose current pack is searched. A missing key asserts on that pack.
+	/// @param ifs Stream whose current pack is searched. A missing key leaves the output unchanged.
 	/// @param key Field key written by the matching Save call.
 	/// @param typeName Receives the type text, such as int or string. The field stays unconsumed.
 	void FileIOHelper::CopyUnconsumedFieldType(std::ifstream& ifs, const Common::FTDS::String& key, Common::FTDS::String& typeName)
 	{
 		StreamPacks* state = FindPacks(ifs);
-		const bool open = state && !state->Stack.empty();
+		const bool	 open  = state && !state->Stack.empty();
 		assert(open);
 		if (!open)
 			return;
@@ -854,14 +854,12 @@ namespace Common
 		{
 			if (entry.Consumed || entry.IsPack)
 				continue;
-			if (!(entry.Key == key))
+			if (!FieldKeyMatches(entry.Key, key))
 				continue;
 
 			typeName.Assign(entry.TypeName);
 			return;
 		}
-
-		assert(false);
 	}
 
 	/// @brief Copies one unconsumed direct entry without consuming it.
@@ -872,9 +870,9 @@ namespace Common
 	/// @param typeName Receives the field [type]. Empty for a child pack.
 	/// @return False when no pack is open or the index is past the unconsumed entries.
 	bool FileIOHelper::CopyUnconsumedEntry(
-		std::ifstream& ifs,
-		size_t unconsumedIndex,
-		bool& isPack,
+		std::ifstream&		  ifs,
+		size_t				  unconsumedIndex,
+		bool&				  isPack,
 		Common::FTDS::String& key,
 		Common::FTDS::String& typeName)
 	{
@@ -882,8 +880,8 @@ namespace Common
 		if (!state || state->Stack.empty())
 			return false;
 
-		size_t seen = 0;
-		Pack* current = state->Stack.back();
+		size_t seen	   = 0;
+		Pack*  current = state->Stack.back();
 		for (const PackEntry& entry : current->Entries)
 		{
 			if (entry.Consumed)

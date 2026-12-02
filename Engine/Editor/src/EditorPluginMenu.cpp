@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <vector>
 
 #include <Windows.h>
 
@@ -173,12 +174,16 @@ namespace
 		std::error_code		  error;
 		std::filesystem::path directory = std::filesystem::path(exePath).parent_path();
 		std::filesystem::path bat;
+		std::filesystem::path consoleBat;
 		for (int depth = 0; depth < 8 && !directory.empty(); ++depth)
 		{
 			const std::filesystem::path candidate = directory / L"script" / L"build-game.bat";
 			if (std::filesystem::is_regular_file(candidate, error) && !error)
 			{
 				bat = candidate;
+				const std::filesystem::path consoleCandidate = directory / L"script" / L"build-game-console.bat";
+				if (std::filesystem::is_regular_file(consoleCandidate, error) && !error)
+					consoleBat = consoleCandidate;
 				break;
 			}
 			const std::filesystem::path parent = directory.parent_path();
@@ -189,30 +194,42 @@ namespace
 		if (bat.empty())
 			return false;
 
-		std::wstring command = L"cmd.exe /s /c \"";
-		command += L"\"";
-		command += bat.wstring();
-		command += L"\" Foxtrot_Editor_Debug x64";
+		const std::filesystem::path& launchBat = consoleBat.empty() ? bat : consoleBat;
+
+		wchar_t comspec[32768]{};
+		const DWORD comspecLen = GetEnvironmentVariableW(L"COMSPEC", comspec, 32768);
+		if (comspecLen == 0 || comspecLen >= 32768)
+			return false;
+
+		// cmd /k keeps the console open after MSBuild fails so errors stay visible (/c closed the window).
+		// ""path\batch.cmd" args..." quoting is required when project paths contain spaces.
+		std::wstring args = L"/k \"";
+		args += L"\"";
+		args += launchBat.wstring();
+		args += L"\" Foxtrot_Editor_Debug x64";
 		if (projectName && projectName[0])
 		{
-			command += L" \"";
-			command += std::filesystem::path(projectName).wstring();
-			command += L"\"";
+			args += L" \"";
+			args += std::filesystem::path(projectName).wstring();
+			args += L"\"";
 		}
 		if (pluginDir && pluginDir[0])
 		{
 			if (!projectName || !projectName[0])
-				command += L" Game";
-			command += L" \"";
-			command += std::filesystem::path(pluginDir).wstring();
-			command += L"\"";
+				args += L" Game";
+			args += L" \"";
+			args += std::filesystem::path(pluginDir).wstring();
+			args += L"\"";
 		}
-		command += L"\"";
+		args += L"\"";
+
+		std::vector<wchar_t> cmdLine(args.begin(), args.end());
+		cmdLine.push_back(L'\0');
 
 		STARTUPINFOW startup{};
 		startup.cb = sizeof(startup);
 		PROCESS_INFORMATION process{};
-		if (!CreateProcessW(nullptr, command.data(), nullptr, nullptr, FALSE, CREATE_NEW_CONSOLE, nullptr, nullptr, &startup, &process))
+		if (!CreateProcessW(comspec, cmdLine.data(), nullptr, nullptr, FALSE, CREATE_NEW_CONSOLE, nullptr, nullptr, &startup, &process))
 			return false;
 
 		CloseHandle(process.hThread);
@@ -276,7 +293,7 @@ namespace Editor
 			return;
 		}
 
-		std::filesystem::path pluginDir = std::filesystem::path(projectRoot) / "Plugins";
+		std::filesystem::path pluginDir = std::filesystem::path(projectRoot) / "Builds" / "x64" / "Foxtrot_Editor_Debug";
 		std::error_code		  error;
 		std::filesystem::create_directories(pluginDir, error);
 
@@ -578,6 +595,22 @@ namespace Editor
 			return false;
 
 		SuspendComponentRenderingForModule(moduleName);
+		if (std::strcmp(moduleName, "Game") == 0)
+		{
+			Common::FTDS::String gamePath;
+			if (ResolveProjectGameDllPath(gamePath))
+			{
+				const std::wstring wide = std::filesystem::path(gamePath.C_Str()).wstring();
+				const Foxtrot::Status fromProject = Core::ReloadPluginModuleFromFile(moduleName, wide.c_str());
+				if (fromProject == Foxtrot::Status::Ok)
+				{
+					RefreshAfterPluginLoad();
+					return true;
+				}
+				if (fromProject != Foxtrot::Status::InvalidArgument)
+					return false;
+			}
+		}
 		const Foxtrot::Status hosted = Core::ReloadPluginModule(moduleName);
 		if (hosted == Foxtrot::Status::Ok)
 		{
@@ -632,6 +665,14 @@ namespace Editor
 	{
 		if (!mGetProjPathFunc || !mGetProjPathFunc() || mGetProjPathFunc()->IsEmpty())
 			return;
+
+		Common::FTDS::String gameDll;
+		if (ResolveProjectGameDllPath(gameDll))
+		{
+			const std::filesystem::path file(gameDll.C_Str());
+			if (ExportsPluginEntry(file.wstring()))
+				paths.PushBack(DBG_NEW Common::FTDS::String(gameDll.C_Str()));
+		}
 
 		Common::FTDS::String path = mGetProjPathFunc()->C_Str();
 		path.Append("\\Plugins");

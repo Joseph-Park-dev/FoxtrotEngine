@@ -884,38 +884,58 @@ namespace Editor
 		}
 	}
 
+	/// @brief Resolves the open project's Game.dll (Builds first, then Plugins).
+	bool EditorLayer::ResolveProjectGameDllPath(Common::FTDS::String& path) const
+	{
+		path.Assign("");
+		if (!mGetProjPathFunc || !mGetProjPathFunc() || mGetProjPathFunc()->IsEmpty())
+			return false;
+
+		std::error_code error;
+		const std::filesystem::path root(mGetProjPathFunc()->C_Str());
+		const std::filesystem::path builds = root / "Builds" / "x64" / "Foxtrot_Editor_Debug" / "Game.dll";
+		if (std::filesystem::exists(builds, error))
+		{
+			path.Assign(builds.string().c_str());
+			return true;
+		}
+
+		const std::filesystem::path plugins = root / "Plugins" / "Game.dll";
+		if (std::filesystem::exists(plugins, error))
+		{
+			path.Assign(plugins.string().c_str());
+			return true;
+		}
+
+		return false;
+	}
+
 	/// @brief Maps the open project's Game.dll when it is not the loaded module, then refreshes component factories.
 	void EditorLayer::RefreshGameBehaviors()
 	{
 		static std::wstring attempted;
-		if (mGetProjPathFunc)
+		Common::FTDS::String gamePath;
+		if (ResolveProjectGameDllPath(gamePath))
 		{
-			Common::FTDS::String* project = mGetProjPathFunc();
-			if (project && project->C_Str() && project->C_Str()[0])
+			std::error_code		  error;
+			std::filesystem::path projectDll(gamePath.C_Str());
+			bool				  matches = false;
+			if (HMODULE game = GetModuleHandleA("Game.dll"))
 			{
-				std::error_code		  error;
-				std::filesystem::path plugins = std::filesystem::path(project->C_Str()) / "Plugins" / "Game.dll";
-				if (std::filesystem::exists(plugins, error))
-				{
-					bool matches = false;
-					if (HMODULE game = GetModuleHandleA("Game.dll"))
-					{
-						wchar_t loaded[32768]{};
-						if (GetModuleFileNameW(game, loaded, 32768))
-							matches = std::filesystem::equivalent(plugins, loaded, error) && !error;
-					}
-
-					const std::wstring key = plugins.wstring();
-					if (!matches && attempted != key)
-					{
-						attempted = key;
-						SuspendComponentRenderingForModule("Game");
-						ReloadPluginModule("Game");
-					}
-					else if (matches)
-						attempted.clear();
-				}
+				wchar_t loaded[32768]{};
+				if (GetModuleFileNameW(game, loaded, 32768))
+					matches = std::filesystem::equivalent(projectDll, loaded, error) && !error;
 			}
+
+			const std::wstring key = projectDll.wstring();
+			if (!matches && attempted != key)
+			{
+				attempted = key;
+				SuspendComponentRenderingForModule("Game");
+				ReloadPluginModuleFromFile("Game", projectDll.wstring().c_str());
+			}
+			else if (matches)
+				attempted.clear();
 		}
 
 		ComponentRegistry::GetInstance()->FetchFromImportedDLLs();

@@ -290,6 +290,11 @@ namespace Editor
 		/// @brief Builds editor controls for engine manager state.
 		void DisplayManagersMenu();
 
+		/// @brief Resolves the open project's Game.dll (Builds first, then Plugins).
+		/// @param path Receives an absolute path when a file exists.
+		/// @return True when path was filled.
+		bool ResolveProjectGameDllPath(Common::FTDS::String& path) const;
+
 		void RefreshGamePlugin();
 		/// @brief Opens the plugin manager and lists available and loaded plugin DLLs.
 		void DisplayPluginManagerMenu();

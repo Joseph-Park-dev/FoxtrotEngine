@@ -82,15 +82,26 @@ namespace Core
 	}
 
 	using PluginReloader = Foxtrot::Status(FT_CALL*)(const char* moduleName) noexcept;
+	using PluginPathReloader = Foxtrot::Status(FT_CALL*)(const char* moduleName, const wchar_t* filePath) noexcept;
 
 	/// @brief Registers the executable callback that unloads and loads one hosted module.
 	/// @param reloader Host callback. Pass nullptr to clear it.
 	extern "C" CORE_API void FT_CALL SetPluginReloader(PluginReloader reloader) noexcept;
 
+	/// @brief Registers the executable callback that reloads one hosted module from a specific DLL path.
+	/// @param reloader Host callback. Pass nullptr to clear it.
+	extern "C" CORE_API void FT_CALL SetPluginPathReloader(PluginPathReloader reloader) noexcept;
+
 	/// @brief Asks the executable to unload and load a hosted plugin module.
 	/// @param moduleName Module name passed to the host when the DLL was loaded.
 	/// @return Ok when the module was reloaded, InvalidArgument when the host does not own it, Busy when it must stay loaded, or Failed.
 	extern "C" CORE_API Foxtrot::Status FT_CALL ReloadPluginModule(const char* moduleName) noexcept;
+
+	/// @brief Asks the executable to reload a hosted plugin module from an absolute DLL path.
+	/// @param moduleName Module name passed to the host when the DLL was loaded.
+	/// @param filePath Absolute path of the replacement DLL.
+	/// @return Ok when the module was reloaded, InvalidArgument when the host does not own it, Busy when it must stay loaded, or Failed.
+	extern "C" CORE_API Foxtrot::Status FT_CALL ReloadPluginModuleFromFile(const char* moduleName, const wchar_t* filePath) noexcept;
 
 	/// @brief Registers the executable callback that unloads one hosted module.
 	/// @param unloader Host callback. Pass nullptr to clear it.

@@ -531,18 +531,19 @@ static void TestLegacyStreamLoads()
 	Open(path, byPointer);
 	Common::FileIOHelper::BeginDataPackLoad(byPointer, "Legacy");
 	int value = 0;
-	Common::FileIOHelper::LoadInt(byPointer, value);
-	Check(value == 7, "const char* BeginDataPackLoad still reads the next field from the stream");
+	Common::FTDS::String valueKey("Value");
+	Common::FileIOHelper::LoadInt(byPointer, valueKey, value);
+	Check(value == 7, "const char* BeginDataPackLoad buffers the pack for keyed reads");
 	Common::FTDS::String header;
-	Check(Common::FileIOHelper::GetLine(byPointer, header), "legacy load leaves the following header");
-	Check(header == "After<0>", "const char* BeginDataPackLoad does not buffer the pack");
+	Check(Common::FileIOHelper::GetLine(byPointer, header), "buffered legacy load leaves the following header");
+	Check(header == "After<0>", "const char* BeginDataPackLoad does not consume the next root pack");
 
 	std::ifstream byTemporary;
 	Open(path, byTemporary);
 	Common::FileIOHelper::BeginDataPackLoad(byTemporary, Common::FTDS::String("Legacy"));
 	value = 0;
-	Common::FileIOHelper::LoadInt(byTemporary, value);
-	Check(value == 7, "String temporaries still read the next field from the stream");
+	Common::FileIOHelper::LoadInt(byTemporary, valueKey, value);
+	Check(value == 7, "String temporaries buffer the pack for keyed reads");
 }
 
 static void TestEmptyPackPops()
@@ -617,6 +618,7 @@ static void AssertMissingKey()
 	int value = 42;
 	Common::FTDS::String missing("Missing");
 	Common::FileIOHelper::LoadInt(stream, missing, value);
+	Check(value == 42, "missing key leaves the output unchanged");
 }
 
 static void AssertTypeMismatch()
@@ -630,6 +632,7 @@ static void AssertTypeMismatch()
 	float value = 42.0f;
 	Common::FTDS::String key("A");
 	Common::FileIOHelper::LoadFloat(stream, key, value);
+	Check(value == 42.0f, "type mismatch leaves the output unchanged");
 }
 
 static void AssertParentNotSearched()
@@ -871,6 +874,19 @@ static void TestChunkDataSaveOrder()
 	Check(maxActor == 42, "actor count follows its save key");
 }
 
+static void TestGameScriptSpeedField()
+{
+	const std::string path = TempPath("foxtrot-keyed-move-speed.chunk");
+	WriteChunk(path, "Move<1>\n\tSpeed[float]\n\t120.000000\n");
+	std::ifstream stream;
+	Open(path, stream);
+	Common::FTDS::String movePack("Move");
+	Common::FileIOHelper::BeginDataPackLoad(stream, movePack);
+	float speed = 0.0f;
+	Common::FileIOHelper::LoadFloat(stream, "Speed", speed);
+	Check(speed == 120.0f, "Move Speed loads from keyed float");
+}
+
 static void TestChunkListKeys()
 {
 	const std::string path = TempPath("foxtrot-keyed-chunk-list.chunk");
@@ -908,12 +924,12 @@ int main(int argc, char** argv)
 	if (argc > 1 && std::strcmp(argv[1], "missing") == 0)
 	{
 		AssertMissingKey();
-		return 0;
+		return gFailures != 0 ? 1 : 0;
 	}
 	if (argc > 1 && std::strcmp(argv[1], "type") == 0)
 	{
 		AssertTypeMismatch();
-		return 0;
+		return gFailures != 0 ? 1 : 0;
 	}
 	if (argc > 1 && std::strcmp(argv[1], "parent") == 0)
 	{
@@ -941,9 +957,10 @@ int main(int argc, char** argv)
 	TestResourceFields();
 	TestBehaviorSaveOrder();
 	TestChunkDataSaveOrder();
+	TestGameScriptSpeedField();
 	TestChunkListKeys();
-	ExpectAssert(argv[0], "missing");
-	ExpectAssert(argv[0], "type");
+	AssertMissingKey();
+	AssertTypeMismatch();
 	ExpectAssert(argv[0], "parent");
 	ExpectAssert(argv[0], "copy");
 

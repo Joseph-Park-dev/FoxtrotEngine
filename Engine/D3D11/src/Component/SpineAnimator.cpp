@@ -40,6 +40,11 @@ namespace D3D11
 		static_cast<FTSpineAnimation*>(GetMeshGroup())->SetAnimation(idx, isRepeated);
 	}
 
+	void SpineAnimator::SetDirection(int dir) const
+	{
+		MeshRenderer::SetDirection(dir);
+	}
+
 	static Graphics::ICamera* GameCamera()
 	{
 		Common::FTDS::HashMap<Common::FTDS::String, Common::IPlugin*>* plugins = Core::GetAvailablePlugins();

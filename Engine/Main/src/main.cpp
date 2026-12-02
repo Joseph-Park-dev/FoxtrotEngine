@@ -49,6 +49,24 @@ namespace
 		}
 	}
 
+	/// @brief Unloads and loads one plugin DLL from a specific filesystem path.
+	/// @param name Module name required by the host's ABI validation.
+	/// @param filePath Absolute path of the replacement DLL.
+	/// @return Status reported by the host reload.
+	Foxtrot::Status FT_CALL ReloadHostedPluginFromFile(const char* name, const wchar_t* filePath) noexcept
+	{
+		if (!gModules || !name || !filePath || !filePath[0])
+			return Foxtrot::Status::InvalidArgument;
+		try
+		{
+			return gModules->Reload(name, filePath);
+		}
+		catch (...)
+		{
+			return Foxtrot::Status::Failed;
+		}
+	}
+
 	/// @brief Loads the requested modules, executes a session, and shuts them down in dependency order.
 	/// @param frames Frame count or animation frame descriptions.
 	/// @param editor Whether to load and run editor services.
@@ -74,6 +92,11 @@ namespace
 		if (!setReloader)
 			throw std::runtime_error("Plugin reload entry point missing");
 		setReloader(&ReloadHostedPlugin);
+		using SetPathReloader = void(FT_CALL*)(Foxtrot::Status(FT_CALL*)(const char*, const wchar_t*) noexcept) noexcept;
+		auto setPathReloader	  = reinterpret_cast<SetPathReloader>(GetProcAddress(GetModuleHandleW(L"EngineRuntime.dll"), "SetPluginPathReloader"));
+		if (!setPathReloader)
+			throw std::runtime_error("Plugin path reload entry point missing");
+		setPathReloader(&ReloadHostedPluginFromFile);
 		using SetUnloader = void(FT_CALL*)(Foxtrot::Status(FT_CALL*)(const char*) noexcept) noexcept;
 		auto setUnloader  = reinterpret_cast<SetUnloader>(GetProcAddress(GetModuleHandleW(L"EngineRuntime.dll"), "SetPluginUnloader"));
 		if (!setUnloader)

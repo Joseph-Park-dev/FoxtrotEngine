@@ -10,6 +10,7 @@
 /// </summary>
 
 #pragma once
+#include "Plugin/Physics2DExports.h"
 #include "Component/Collider2D.h"
 
 #ifdef FOXTROT_EDITOR
@@ -21,6 +22,8 @@ namespace D3D11
 
 namespace Physics2D
 {
+	class Rigidbody2D;
+
 	namespace ChunkKey
 	{
 		namespace BoxCollider2D
@@ -41,8 +44,14 @@ namespace Physics2D
 		const Math::FTVector2 GetScale() const;
 		void				  SetScale(Math::FTVector2 scale);
 
+		/// <summary>
+		/// World-space unit vector: outward normal of this box's right edge (CCW hull).
+		/// </summary>
+		PHYSICS2D_API Math::FTVector2 GetRightEdgeNormalWorld();
+
 	public:
 		void Initialize() override;
+		void Setup() override;
 		void Render(Graphics::IRenderer* renderer, Graphics::ICamera* camInst) override;
 
 	public:
@@ -53,6 +62,7 @@ namespace Physics2D
 
 	private:
 		Math::FTVector2 mScale;
+		Rigidbody2D*	mRigidbody;
 
 	public:
 		void SaveProperties(std::ofstream& ofs) override;
@@ -65,7 +75,7 @@ namespace Physics2D
 		/// Box centered on the collider offset, sized by the actor scale and collider scale.
 		/// </summary>
 		b2Polygon MakePolygon();
-		void	 ApplyPolygon();
+		void	  ApplyPolygon();
 
 #ifdef FOXTROT_EDITOR
 	public:

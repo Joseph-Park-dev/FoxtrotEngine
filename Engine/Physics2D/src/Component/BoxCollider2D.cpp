@@ -41,22 +41,27 @@ namespace Physics2D
 		mScale = scale;
 	}
 
+	void BoxCollider2D::Setup()
+	{
+		mRigidbody = GetOwner() ? GetOwner()->GetComponent<Rigidbody2D>() : nullptr;
+		Collider2D::Setup();
+	}
+
 	void BoxCollider2D::Initialize()
 	{
 		if (b2Shape_IsValid(GetShapeID()))
 			return;
 
-		Rigidbody2D* rb = nullptr;
-		if (GetOwner() && GetOwner()->GetData() && GetOwner()->GetData()->Components)
-			rb = GetOwner()->GetComponent<Rigidbody2D>();
+		if (!mRigidbody && GetOwner())
+			mRigidbody = GetOwner()->GetComponent<Rigidbody2D>();
 
-		if (rb && b2Body_IsValid(rb->GetBodyID()) && GetOwner()->GetTransform())
+		if (mRigidbody && b2Body_IsValid(mRigidbody->GetBodyID()) && GetOwner()->GetTransform())
 		{
 			b2ShapeDef polygonShapeDef			= b2DefaultShapeDef();
 			polygonShapeDef.filter.categoryBits = static_cast<uint64_t>(GetOwner()->GetActorGroup());
 
 			b2Polygon polygon = MakePolygon();
-			GetShapeID()	  = b2CreatePolygonShape(rb->GetBodyID(), &polygonShapeDef, &polygon);
+			GetShapeID()	  = b2CreatePolygonShape(mRigidbody->GetBodyID(), &polygonShapeDef, &polygon);
 		}
 		Collider2D::Initialize();
 	}
@@ -69,6 +74,7 @@ namespace Physics2D
 	BoxCollider2D::BoxCollider2D(Common::IActor* owner)
 		: Collider2D(owner)
 		, mScale(1.f, 1.f)
+		, mRigidbody(nullptr)
 		, mDebugRect(D3D11::DebugShapes::GetInstance()->AddRectangle())
 		, mDebugGpuFailed(false)
 	{
@@ -85,7 +91,7 @@ namespace Physics2D
 		BoxCollider2D* newComp = DBG_NEW BoxCollider2D(actor);
 		newComp->SetShowDebugShape(IsShowingDebugShape());
 		newComp->SetOffsetPos(GetOffsetPos());
-		newComp->mScale		= mScale;
+		newComp->mScale = mScale;
 
 		if (actor && actor->GetComponents())
 			actor->GetComponents()->PushBack(newComp);
@@ -106,7 +112,56 @@ namespace Physics2D
 
 	bool BoxCollider2D::RigidBodyExists()
 	{
-		return GetOwner()->GetComponent<Rigidbody2D>() != nullptr;
+		return mRigidbody != nullptr;
+	}
+
+	Math::FTVector2 BoxCollider2D::GetRightEdgeNormalWorld()
+	{
+		const Common::IActor* owner = GetOwner();
+		if (!owner)
+			return Math::FTVector2::UnitX;
+
+		if (!mRigidbody || !b2Body_IsValid(mRigidbody->GetBodyID()))
+		{
+			const float fallbackAngle =
+				owner->GetTransform() ? owner->GetTransform()->GetWorldRotation().z : 0.f;
+			return Math::FTVector2(Math::Cos(fallbackAngle), Math::Sin(fallbackAngle));
+		}
+
+		const b2BodyId bodyId	 = mRigidbody->GetBodyID();
+		const float	   bodyAngle = b2Rot_GetAngle(b2Body_GetRotation(bodyId));
+
+		const b2ShapeId& shapeId = GetShapeID();
+		if (!b2Shape_IsValid(shapeId))
+			return Math::FTVector2(Math::Cos(bodyAngle), Math::Sin(bodyAngle));
+
+		const b2Polygon polygon = b2Shape_GetPolygon(shapeId);
+		if (polygon.count <= 0)
+			return Math::FTVector2(Math::Cos(bodyAngle), Math::Sin(bodyAngle));
+
+		int	  bestIndex = 0;
+		float bestDot	= -2.f;
+		for (int i = 0; i < polygon.count; ++i)
+		{
+			const float dotRight = polygon.normals[i].x;
+			if (dotRight > bestDot)
+			{
+				bestDot	  = dotRight;
+				bestIndex = i;
+			}
+		}
+
+		const b2Vec2&	local = polygon.normals[bestIndex];
+		const float		c	  = Math::Cos(bodyAngle);
+		const float		s	  = Math::Sin(bodyAngle);
+		Math::FTVector2 world;
+		world.x = local.x * c - local.y * s;
+		world.y = local.x * s + local.y * c;
+		if (world.LengthSq() > 0.f)
+			world.Normalize();
+		else
+			world = Math::FTVector2(Math::Cos(bodyAngle), Math::Sin(bodyAngle));
+		return world;
 	}
 
 	b2Polygon BoxCollider2D::MakePolygon()
@@ -147,28 +202,25 @@ namespace Physics2D
 		if (!GetOwner() || !GetOwner()->GetTransform())
 			return;
 
-		Core::Transform*	   transform  = GetOwner()->GetTransform();
-		const Math::FTVector2  offset	= GetOffsetPos();
-		const Math::FTVector3& worldPos = transform->GetWorldPosition();
-		const Math::FTVector3  worldRot = transform->GetWorldRotation();
-		Math::FTVector3		   pos		= worldPos;
+		Core::Transform*	   transform = GetOwner()->GetTransform();
+		const Math::FTVector2  offset	 = GetOffsetPos();
+		const Math::FTVector3& worldPos	 = transform->GetWorldPosition();
+		const Math::FTVector3  worldRot	 = transform->GetWorldRotation();
+		Math::FTVector3		   pos		 = worldPos;
 		float				   bodyAngle = worldRot.z;
 
-		Rigidbody2D* rb = nullptr;
-		if (GetOwner()->GetData() && GetOwner()->GetData()->Components)
-			rb = GetOwner()->GetComponent<Rigidbody2D>();
-		if (rb && b2Body_IsValid(rb->GetBodyID()))
+		if (mRigidbody && b2Body_IsValid(mRigidbody->GetBodyID()))
 		{
 			if (!Core::FTCore::GetInstance()->GetIsUpdating())
 			{
 				b2Body_SetTransform(
-					rb->GetBodyID(),
+					mRigidbody->GetBodyID(),
 					b2Vec2{ worldPos.x, worldPos.y },
 					b2MakeRot(bodyAngle));
 			}
 
-			bodyAngle				= b2Rot_GetAngle(b2Body_GetRotation(rb->GetBodyID()));
-			const b2Pos shapeCenter = b2Body_GetWorldPoint(rb->GetBodyID(), b2Vec2{ offset.x, offset.y });
+			bodyAngle				= b2Rot_GetAngle(b2Body_GetRotation(mRigidbody->GetBodyID()));
+			const b2Pos shapeCenter = b2Body_GetWorldPoint(mRigidbody->GetBodyID(), b2Vec2{ offset.x, offset.y });
 			pos.x					= static_cast<float>(shapeCenter.x);
 			pos.y					= static_cast<float>(shapeCenter.y);
 		}

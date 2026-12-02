@@ -1,5 +1,6 @@
 #pragma once
 #include "Component/MeshRenderer.h"
+#include "Component/ISpineAnimator.h"
 
 #include <spine/spine.h>
 
@@ -12,7 +13,8 @@ namespace D3D11
 	class FTSpineAnimation;
 
 	class SpineAnimator :
-		public MeshRenderer
+		public MeshRenderer,
+		public Graphics::ISpineAnimator
 	{
 	public:
 		static inline const char* NAME = "SpineAnimator";
@@ -27,19 +29,23 @@ namespace D3D11
 		/// @brief Starts or selects animation playback.
 		/// @param idx Zero-based element index.
 		/// @param isRepeated Whether playback repeats after its final frame.
-		virtual void Play(const int idx, bool isRepeated);
+		void Play(const int idx, bool isRepeated) override;
+
+		/// @brief Flips the rendered mesh to face left or right.
+		/// @param dir Negative for left, positive for right.
+		void SetDirection(int dir) const override;
 
 		/// @brief World position of a skeleton bone, in the same space used to draw the animation.
 		/// @param boneName Bone name in the loaded skeleton.
 		/// @param outPosition Receives the bone origin in world units.
 		/// @return True when the bone exists on the loaded animation.
-		virtual bool GetBoneWorldPosition(const char* boneName, Math::FTVector3& outPosition);
+		bool GetBoneWorldPosition(const char* boneName, Math::FTVector3& outPosition) override;
 
 		/// @brief Unit right axis of a skeleton bone, in the same space used to draw the animation.
 		/// @param boneName Bone name in the loaded skeleton.
 		/// @param outDirection Receives the bone's +X direction in world units.
 		/// @return True when the bone exists and its right axis has length.
-		virtual bool GetBoneWorldRight(const char* boneName, Math::FTVector3& outDirection);
+		bool GetBoneWorldRight(const char* boneName, Math::FTVector3& outDirection) override;
 
 		/// @brief Rotates a bone so its right axis, the skeleton +X direction, points at a world position.
 		/// @param boneName Bone name in the loaded skeleton.
@@ -54,12 +60,12 @@ namespace D3D11
 		/// @param minRotation Lowest local rotation written to driverBone, in degrees.
 		/// @param maxRotation Highest local rotation written to driverBone, in degrees.
 		/// @return True when both bones exist, alignedBone hangs off driverBone, and the target is not on the driver pivot.
-		virtual bool AimBoneRight(
+		bool AimBoneRight(
 			const char*			   driverBone,
 			const char*			   alignedBone,
 			const Math::FTVector3& worldTarget,
 			float				   minRotation,
-			float				   maxRotation);
+			float				   maxRotation) override;
 
 	public:
 		/// @brief Initializes the services and state required before this object's runtime lifecycle begins.

@@ -1,0 +1,335 @@
+================================================================================
+FOXTROTENGINE — AI AGENT WORKFLOW MANUAL
+================================================================================
+Version: 2026-12-02
+Repo:     FoxtrotEngine (Windows, DirectX 11, C++17, MSVC v145)
+
+Purpose: Use Cursor agents efficiently on engine and game work — correct
+          modules, fewer tokens, sub-feature planning, minimal MSBuild verify.
+
+
+================================================================================
+1. PHILOSOPHY (READ ONCE)
+================================================================================
+
+  - TOKEN BUDGET: Only Foxtrot C++ conventions are "always on":
+      .cursor/rules/foxtrot-cpp-engine.mdc
+
+  - Everything else is ON-DEMAND: attach a skill or doc when you start a task,
+    not every chat.
+
+  - AGENT KNOWLEDGE is hybrid:
+      * Stable: rules + module sheets under docs/agent/modules/
+      * Per-feature: docs/agent/features/<slug>.md (after you ship; you review)
+
+  - Optional: pstack plugin (/poteto-mode) for huge multi-session jobs only.
+    See docs/agent/pstack-vs-in-repo-index.md — not required for daily work.
+
+
+================================================================================
+2. FILE MAP (WHAT LIVES WHERE)
+================================================================================
+
+  ROUTER (start here in agent chats)
+      docs/agent/INDEX.md
+
+  BUILD TARGETS
+      docs/agent/build-matrix.md
+
+  MODULE CHEAT SHEETS (one DLL/project each; ~70 lines)
+      docs/agent/modules/Core.md
+      docs/agent/modules/EngineRuntime.md
+      docs/agent/modules/D3D11.md
+      docs/agent/modules/Editor.md
+      docs/agent/modules/Main.md
+      docs/agent/modules/Physics2D.md
+      docs/agent/modules/Sound.md
+      docs/agent/modules/UI.md
+      docs/agent/modules/Graphics.md
+      docs/agent/modules/InputSystem.md
+      docs/agent/modules/Math.md
+      docs/agent/modules/GenericData.md
+      (Game.dll: no sheet — use docs/ARCHITECTURE.md section "Game DLL" only)
+
+  INTENT / ROADMAP
+      docs/intent/agent-optimized-codebase.md
+      docs/agent/ROADMAP.md
+
+  FEATURE HISTORY (you maintain)
+      docs/agent/features/<feature-slug>.md
+
+  CURSOR SKILLS (slash-attach in Agent chat)
+      .cursor/skills/foxtrot-feature/SKILL.md   — plan before code
+      .cursor/skills/foxtrot-build-verify/SKILL.md — build after a slice
+      .cursor/skills/SKILL.md                   — git: pair commits + develop
+
+  DEEP ARCHITECTURE (token-heavy — read sections only)
+      docs/ARCHITECTURE.md
+
+  SOLUTION
+      FoxtrotEngine_DirectX.sln
+
+
+================================================================================
+3. DAILY WORKFLOWS
+================================================================================
+
+------------------------------------------------------------------------------
+3A. NEW ENGINE OR GAME FEATURE
+------------------------------------------------------------------------------
+
+  Step 1 — Open Agent chat in Cursor (Agent mode).
+
+  Step 2 — Attach planning skill (type / and pick skill, or @ file):
+      /foxtrot-feature
+      OR @.cursor/skills/foxtrot-feature/SKILL.md
+
+  Step 3 — Describe the feature in plain language. Mention:
+      - Runtime vs editor
+      - Game-only vs engine DLL
+      - Saves to .chunk or not
+
+  Step 4 — Attach ONE module sheet for the primary DLL you will edit:
+      Examples:
+        @docs/agent/modules/D3D11.md          — rendering, GPU components
+        @docs/agent/modules/EngineRuntime.md  — actors, scenes, chunks
+        @docs/agent/modules/Editor.md         — ImGui, undo, editor tools
+        @docs/agent/modules/Sound.md          — audio plugin
+      If unsure which module: @docs/agent/INDEX.md first, then one module doc.
+
+  Step 5 — Agent must output "Sub-features for approval" table BEFORE coding.
+      You correct the plan if wrong (wrong DLL, missing editor command, etc.).
+
+  Step 6 — Implement one sub-feature at a time.
+
+  Step 7 — After each slice, verify build:
+      /foxtrot-build-verify
+      OR @.cursor/skills/foxtrot-build-verify/SKILL.md
+
+  Step 8 — When feature is done, agent should propose:
+      docs/agent/features/<short-name>.md
+      You skim, edit, approve — keeps the next chat cheap.
+
+------------------------------------------------------------------------------
+3B. SMALL FIX / BUG IN ONE MODULE
+------------------------------------------------------------------------------
+
+  Optional: skip foxtrot-feature if the change is trivial (typo, one function).
+
+  Do:
+      @docs/agent/modules/<Module>.md   — only if you might touch boundaries
+      Make the fix
+      /foxtrot-build-verify
+
+------------------------------------------------------------------------------
+3C. DLL BOUNDARY / "WHERE DOES THIS GO?" QUESTION
+------------------------------------------------------------------------------
+
+  Attach:
+      @docs/agent/INDEX.md
+  Read only "Import rules" + one module row.
+  If still stuck: docs/ARCHITECTURE.md — "Projects and ownership" and
+  "Dependencies" sections ONLY (not the full file).
+
+------------------------------------------------------------------------------
+3D. SERIALIZATION / .CHUNK FILES
+------------------------------------------------------------------------------
+
+  Do NOT attach all of ARCHITECTURE.
+
+  Tell the agent:
+      Grep ChunkKey and ChunkLoader under Engine/
+      Start from EngineRuntime ChunkLoader if scene/actor data
+      Component-specific ChunkKey is often nested in the component's .h
+
+------------------------------------------------------------------------------
+3E. COMMIT AND INTEGRATE (YOUR GIT POLICY)
+------------------------------------------------------------------------------
+
+  When ready to land C++ changes:
+      /commit-cpp-pairs
+      OR attach @.cursor/skills/SKILL.md
+
+  Rules (summary):
+      - One .h + .cpp pair = exactly one commit
+      - Prefix: COMMIT | ADDED | REMOVED | RENAMED
+      - Merge current branch into develop with: git merge --no-ff
+      - Push develop (no force push unless you explicitly ask)
+
+------------------------------------------------------------------------------
+3F. GAME.DLL WORK (NO MODULE SHEET)
+------------------------------------------------------------------------------
+
+  Attach:
+      @docs/ARCHITECTURE.md
+      Ask agent to read ONLY the "Game DLL" section.
+  Still use foxtrot-feature for sub-features.
+  Remember: Game must not include concrete D3D11/Editor types.
+
+
+================================================================================
+4. MODULE PICKER (QUICK REFERENCE)
+================================================================================
+
+  Core              Foundation, FTDS, FileIOHelper, module ABI
+  EngineRuntime     Actors, scenes, loop, chunks, GameServices, plugins
+  D3D11             FoxtrotD3D11.dll, GPU, render components
+  Editor            ImGui, Command/CommandHistory, editor scene
+  Main              ModuleHost, EXE load order (Game.exe / FoxtrotEditor.exe)
+  Game              Gameplay state (use ARCHITECTURE § only)
+  Physics2D         2D colliders, rigidbody plugin
+  Sound             AudioPlayer, FTSound plugin
+  UI                Font, Button, UIComponent plugin
+  Graphics          IRenderer, I* interfaces (no DLL)
+  InputSystem       IInputDevice header (impl in EngineRuntime)
+  Math              Math.lib static
+  GenericData       JSON/CSV/text parsers static lib
+
+  Output names:
+    FoxtrotD3D11.dll  (not d3d11.dll)
+    Game.exe          (Main, Debug/Release)
+    FoxtrotEditor.exe (Main, Foxtrot_Editor_Debug)
+
+
+================================================================================
+5. BUILD VERIFY (MANUAL OR AGENT)
+================================================================================
+
+  Prefer building ONE .vcxproj, not the whole solution.
+
+  See docs/agent/build-matrix.md for path prefix -> project mapping.
+
+  Example (adjust VS path if needed):
+
+    $msbuild = "${env:ProgramFiles}\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\MSBuild.exe"
+    & $msbuild "D:\2026_01\FoxtrotEngine\Engine\D3D11\D3D11.vcxproj" `
+        /p:Configuration=Debug /p:Platform=x64 /m
+
+  Editor work often needs:
+    /p:Configuration=Foxtrot_Editor_Debug
+
+  Scripted verification (full matrix):
+    ./script/setup-dependencies.ps1
+    ./script/build.ps1 -Configuration Debug -Platform x64
+    ./script/test-modules.ps1 -Configuration Debug -Platform x64
+
+
+================================================================================
+6. CONVENTIONS THE AGENT MUST FOLLOW
+================================================================================
+
+  (Always-on rule file encodes these; remind agent if it drifts.)
+
+  - DBG_NEW / raw delete; no std::unique_ptr for engine style
+  - SINGLETON managers; GetInstance()
+  - Component lifecycle:
+        Initialize -> Setup -> ProcessInput -> Update -> LateUpdate -> Render
+  - FTDS containers over STL where the codebase already does
+  - Editor mutations: Command + CommandHistory
+  - Allman braces, tabs, PascalCase classes, mCamelCase members
+
+
+================================================================================
+7. WHAT NOT TO DO (SAVES TOKENS AND WRONG DIFFS)
+================================================================================
+
+  X  Paste entire docs/ARCHITECTURE.md into every chat
+  X  git add . when multiple unrelated pairs changed
+  X  Put D3D11 concrete types in Game.dll
+  X  Link Runtime against FoxtrotD3D11.lib / Editor.lib / Game.lib
+  X  Build full solution after every one-file edit
+  X  Rely on pstack alone without Foxtrot module docs for engine work
+
+
+================================================================================
+8. OPTIONAL: PSTACK FOR LARGE JOBS
+================================================================================
+
+  Install (Cursor): /add-plugin pstack
+  One-time: /setup-pstack
+
+  When to use:
+      Multi-session feature, stacked PRs, overnight rigor — not a 10-line fix.
+
+  How to combine with Foxtrot setup:
+
+    /poteto-mode <task description>
+    Also attach: /foxtrot-feature
+    First line of prompt:
+      "FoxtrotEngine: obey .cursor/rules/foxtrot-cpp-engine.mdc;
+       use docs/agent/INDEX.md + one docs/agent/modules/*.md;
+       do not load full ARCHITECTURE."
+
+  Land commits with commit-cpp-pairs skill, not pstack's default PR style,
+  unless you deliberately switch workflow.
+
+  Details: docs/agent/pstack-vs-in-repo-index.md
+
+
+================================================================================
+9. MAINTAINING THE SYSTEM (AFTER YOU SHIP FEATURES)
+================================================================================
+
+  1. Approve or edit agent-proposed docs/agent/features/<slug>.md
+  2. If DLL layout or import rules change, update:
+         docs/ARCHITECTURE.md (human doc)
+         matching docs/agent/modules/<Module>.md
+         docs/agent/build-matrix.md if projects change
+  3. Keep module sheets under ~80 lines each
+  4. Do not move Foxtrot conventions into a giant always-on skill — keep
+     foxtrot-cpp-engine.mdc thin
+
+
+================================================================================
+10. COPY-PASTE PROMPT TEMPLATES
+================================================================================
+
+  --- Template: New feature (D3D11-heavy) ---
+  /foxtrot-feature
+  @docs/agent/modules/D3D11.md
+  Add: <describe behavior>. Editor inspector: yes/no. Chunk save: yes/no.
+
+  --- Template: New feature (gameplay + runtime) ---
+  /foxtrot-feature
+  @docs/agent/modules/EngineRuntime.md
+  Add: <describe>. May touch Game.dll: <yes/no>.
+
+  --- Template: After implementation slice ---
+  /foxtrot-build-verify
+  Build only projects needed for files changed in this slice.
+
+  --- Template: Land work ---
+  /commit-cpp-pairs
+  Commit all staged pairs on current branch, merge to develop --no-ff, push.
+
+
+================================================================================
+11. TROUBLESHOOTING
+================================================================================
+
+  Agent puts code in wrong folder
+      -> @docs/agent/INDEX.md + correct modules/*.md; restate DLL import rules
+
+  Agent reads too much context
+      -> Say: "On-demand only: INDEX + one module doc; grep symbols"
+
+  Build fails unknown config
+      -> build-matrix.md; Editor needs Foxtrot_Editor_Debug
+
+  Agent uses STL / smart pointers everywhere
+      -> Point to .cursor/rules/foxtrot-cpp-engine.mdc
+
+  Duplicate feature work across chats
+      -> Search docs/agent/features/ and grep codebase first
+
+
+================================================================================
+12. RELATED DOCUMENTS
+================================================================================
+
+  This manual:              docs/agent/MANUAL.txt
+  Router:                   docs/agent/INDEX.md
+  Intent:                   docs/intent/agent-optimized-codebase.md
+
+  End of manual.
+================================================================================

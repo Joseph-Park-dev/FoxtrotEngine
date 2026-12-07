@@ -58,8 +58,10 @@ namespace D3D11
 		UnregisterOwnedComponent(this);
 	}
 
+#ifdef FOXTROT_EDITOR
 	D3D11PSO*& D3D11Component::PSO()
 	{
 		return mPSO;
 	}
+#endif
 } // namespace D3D11

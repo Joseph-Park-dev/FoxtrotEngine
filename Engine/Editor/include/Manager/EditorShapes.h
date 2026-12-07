@@ -1,12 +1,14 @@
 #pragma once
 #include "Manager/DebugShapes.h"
+#include "Utility/SingletonMacro.h"
 
 namespace Editor
 {
 	class EditorShapes :
 		public D3D11::DebugShapes
 	{
-		SINGLETON(EditorShapes)
+		SINGLETON_PROTECTED(EditorShapes)
+
 	public:
 		/// @brief Returns the camera rect used by this editor shapes.
 		/// @return Borrowed access to the camera rect.

@@ -110,20 +110,6 @@ namespace D3D11
 		/// </summary>
 		D3D11_API void InitializePoint(Microsoft::WRL::ComPtr<ID3D11Device>& device, const DebugVertex& vertex);
 
-	private:
-		Mesh* mMesh;
-		bool  mIsActive;
-
-	private:
-		DebugVCData mVSCData;
-		DebugGCData mGSCData;
-		DebugPCData mPSCData;
-
-		Microsoft::WRL::ComPtr<ID3D11Buffer> mVSCBuf;
-		Microsoft::WRL::ComPtr<ID3D11Buffer> mGSCBuf;
-		Microsoft::WRL::ComPtr<ID3D11Buffer> mPSCBuf;
-
-	private:
 		/// @brief Allocates and initializes the GPU constant buffer used by this object.
 		/// @param device Direct3D device used to create GPU resources.
 		D3D11_API void InitializeConstantBuffer(Microsoft::WRL::ComPtr<ID3D11Device>& device);
@@ -134,6 +120,19 @@ namespace D3D11
 			Microsoft::WRL::ComPtr<ID3D11Device>&		 device,
 			Microsoft::WRL::ComPtr<ID3D11DeviceContext>& context);
 
+		Mesh* mMesh;
+		DebugVCData mVSCData;
+		DebugGCData mGSCData;
+		DebugPCData mPSCData;
+
+		Microsoft::WRL::ComPtr<ID3D11Buffer> mVSCBuf;
+		Microsoft::WRL::ComPtr<ID3D11Buffer> mGSCBuf;
+		Microsoft::WRL::ComPtr<ID3D11Buffer> mPSCBuf;
+
+	private:
+		bool mIsActive;
+
+	private:
 		/// @brief Recomputes the camera view matrix from its position and orientation.
 		/// @param camInst Camera supplying the view and projection for this draw.
 		D3D11_API void UpdateViewMatrix(Core::ICamera* camInst);

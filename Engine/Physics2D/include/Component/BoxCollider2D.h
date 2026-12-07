@@ -68,6 +68,9 @@ namespace Physics2D
 		void SaveProperties(std::ofstream& ofs) override;
 		void LoadProperties(std::ifstream& ifs) override;
 
+	protected:
+		void ComputeWorldVerticalBoundsFallback(float& minY, float& maxY) const override;
+
 	private:
 		bool RigidBodyExists();
 

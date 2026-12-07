@@ -68,15 +68,22 @@ namespace Physics2D
 
 	void BoxCollider2D::Render(Graphics::IRenderer* renderer, Graphics::ICamera* camInst)
 	{
+#ifdef FOXTROT_EDITOR
 		SyncDebugRect(renderer, camInst);
+#else
+		(void)renderer;
+		(void)camInst;
+#endif
 	}
 
 	BoxCollider2D::BoxCollider2D(Common::IActor* owner)
 		: Collider2D(owner)
 		, mScale(1.f, 1.f)
 		, mRigidbody(nullptr)
+#ifdef FOXTROT_EDITOR
 		, mDebugRect(D3D11::DebugShapes::GetInstance()->AddRectangle())
 		, mDebugGpuFailed(false)
+#endif
 	{
 	}
 
@@ -89,13 +96,14 @@ namespace Physics2D
 	void BoxCollider2D::CloneTo(Common::IActor* actor)
 	{
 		BoxCollider2D* newComp = DBG_NEW BoxCollider2D(actor);
+#ifdef FOXTROT_EDITOR
 		newComp->SetShowDebugShape(IsShowingDebugShape());
+#endif
 		newComp->SetOffsetPos(GetOffsetPos());
 		newComp->mScale = mScale;
 
 		if (actor && actor->GetComponents())
 			actor->GetComponents()->PushBack(newComp);
-		RegisterOwnedComponent(newComp);
 	}
 
 	void BoxCollider2D::SaveProperties(std::ofstream& ofs)
@@ -113,6 +121,45 @@ namespace Physics2D
 	bool BoxCollider2D::RigidBodyExists()
 	{
 		return mRigidbody != nullptr;
+	}
+
+	void BoxCollider2D::ComputeWorldVerticalBoundsFallback(float& minY, float& maxY) const
+	{
+		float halfWidth	 = Math::Abs(mScale.x) * 0.5f;
+		float halfHeight = Math::Abs(mScale.y) * 0.5f;
+		if (GetOwner() && GetOwner()->GetTransform())
+		{
+			const Math::FTVector3& ownerScale = GetOwner()->GetTransform()->GetWorldScale();
+			halfWidth *= Math::Abs(ownerScale.x);
+			halfHeight *= Math::Abs(ownerScale.y);
+		}
+
+		const Math::FTVector2 center = GetFinalPosition();
+		float				  angle	 = 0.f;
+		if (GetOwner() && GetOwner()->GetTransform())
+			angle = GetOwner()->GetTransform()->GetWorldRotation().z;
+
+		const float c = Math::Cos(angle);
+		const float s = Math::Sin(angle);
+		const float localCorners[4][2] = {
+			{ -halfWidth, -halfHeight },
+			{ halfWidth, -halfHeight },
+			{ halfWidth, halfHeight },
+			{ -halfWidth, halfHeight },
+		};
+
+		minY = center.y;
+		maxY = center.y;
+		for (int i = 0; i < 4; ++i)
+		{
+			const float localX = localCorners[i][0];
+			const float localY = localCorners[i][1];
+			const float worldY = center.y + localX * s + localY * c;
+			if (worldY < minY)
+				minY = worldY;
+			if (worldY > maxY)
+				maxY = worldY;
+		}
 	}
 
 	Math::FTVector2 BoxCollider2D::GetRightEdgeNormalWorld()

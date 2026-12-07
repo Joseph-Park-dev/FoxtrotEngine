@@ -27,9 +27,9 @@
 #include "Component/D3D11Component.h"
 #include "Core/FTCore.h"
 #include "Manager/PluginManager.h"
+#include "Manager/DirectoryHelper.h"
 
 #ifdef FOXTROT_EDITOR
-	#include "Manager/DirectoryHelper.h"
 	#include "Plugin/IEditorResourceService.h"
 	#include "ResourceSystem/SupportedResources.h"
 #endif // FOXTROT_EDITOR
@@ -545,7 +545,9 @@ namespace D3D11
 					continue;
 				(*iter)->Render(mRenderer, mCamera);
 			}
+			DebugShapes::GetInstance()->Render(mRenderer, mCamera);
 		}
+		DebugShapes::GetInstance()->ClearFrameLines();
 		mFrameOpen = true;
 	}
 

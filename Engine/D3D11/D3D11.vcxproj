@@ -186,6 +186,7 @@
     <ClCompile Include="src\ResourceSystem\Shader\FTPixelShader.cpp" />
     <ClCompile Include="src\ResourceSystem\Shader\FTShader.cpp" />
     <ClCompile Include="src\ResourceSystem\Shader\FTVertexShader.cpp" />
+    <ClCompile Include="src\ResourceSystem\Shape\FTLine.cpp" />
     <ClCompile Include="src\ResourceSystem\Shape\FTRectangle.cpp" />
     <ClCompile Include="src\ResourceSystem\Shape\FTShape.cpp" />
     <ClCompile Include="src\ResourceSystem\Sprite\FTSprite.cpp" />
@@ -240,6 +241,7 @@
     <ClInclude Include="include\ResourceSystem\Shader\FTPixelShader.h" />
     <ClInclude Include="include\ResourceSystem\Shader\FTShader.h" />
     <ClInclude Include="include\ResourceSystem\Shader\FTVertexShader.h" />
+    <ClInclude Include="include\ResourceSystem\Shape\FTLine.h" />
     <ClInclude Include="include\ResourceSystem\Shape\FTRectangle.h" />
     <ClInclude Include="include\ResourceSystem\Shape\FTShape.h" />
     <ClInclude Include="include\ResourceSystem\Sprite\FTSprite.h" />

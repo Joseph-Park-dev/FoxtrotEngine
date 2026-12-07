@@ -233,8 +233,11 @@ namespace Core
 		for (auto iter = mActors->Begin(); iter != mActors->End(); ++iter)
 		{
 			NotifyActorDestroyed(*iter);
-			delete (*iter);
-			(*iter) = nullptr;
+			if (*iter)
+			{
+				delete (*iter);
+				(*iter) = nullptr;
+			}
 		}
 
 		for (auto iter = mPendingActors->Begin(); iter != mPendingActors->End(); ++iter)

@@ -36,6 +36,9 @@ namespace Physics2D
 	public:
 		void Initialize() override;
 
+	protected:
+		void ComputeWorldVerticalBoundsFallback(float& minY, float& maxY) const override;
+
 	public:
 		explicit CircleCollider2D(Common::IActor* owner);
 		~CircleCollider2D() override;

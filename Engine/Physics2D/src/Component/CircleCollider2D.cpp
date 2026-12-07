@@ -28,6 +28,22 @@ namespace Physics2D
 		mRadius = radius;
 	}
 
+	void CircleCollider2D::ComputeWorldVerticalBoundsFallback(float& minY, float& maxY) const
+	{
+		const Math::FTVector2 center = GetFinalPosition();
+		float				  radius = mRadius;
+		if (GetOwner() && GetOwner()->GetTransform())
+		{
+			const Math::FTVector3& ownerScale = GetOwner()->GetTransform()->GetWorldScale();
+			const float scaleX = Math::Abs(ownerScale.x);
+			const float scaleY = Math::Abs(ownerScale.y);
+			radius *= scaleX > scaleY ? scaleX : scaleY;
+		}
+
+		minY = center.y - radius;
+		maxY = center.y + radius;
+	}
+
 	void CircleCollider2D::Initialize()
 	{
 		if (b2Shape_IsValid(GetShapeID()))
@@ -71,7 +87,6 @@ namespace Physics2D
 		newComp->mCenter = mCenter;
 		if (actor && actor->GetComponents())
 			actor->GetComponents()->PushBack(newComp);
-		RegisterOwnedComponent(newComp);
 	}
 
 	void CircleCollider2D::SaveProperties(std::ofstream& ofs)

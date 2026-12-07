@@ -25,7 +25,7 @@ namespace Core
 	/// @note Initializes the :SceneManager base or delegates to its constructor.
 	SceneManager::SceneManager()
 		: mChunkList(DBG_NEW Common::FTDS::DynamicArray<Common::FTDS::String*>())
-		, mCurrentScene(nullptr)
+		, mCurrentScene(DBG_NEW Scene)
 	{
 	}
 

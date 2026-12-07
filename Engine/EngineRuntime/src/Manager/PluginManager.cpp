@@ -29,10 +29,10 @@ namespace
 		}
 	}
 
-	Core::PluginReloader		 gPluginReloader	 = nullptr;
+	Core::PluginReloader	 gPluginReloader	 = nullptr;
 	Core::PluginPathReloader gPluginPathReloader = nullptr;
-	Core::PluginReloader		 gPluginUnloader	 = nullptr;
-}
+	Core::PluginReloader	 gPluginUnloader	 = nullptr;
+} // namespace
 
 namespace Core
 {
@@ -256,8 +256,8 @@ namespace Core
 
 	struct ReloadedComponentSave
 	{
-		Common::IActor*					   Owner;
-		std::list<Common::FTDS::String>	   Lines;
+		Common::IActor*					Owner;
+		std::list<Common::FTDS::String> Lines;
 	};
 
 	std::list<ReloadedComponentSave>& ReloadedComponentSaves()
@@ -324,7 +324,7 @@ namespace Core
 	}
 } // namespace Core
 
-//extern "C"
+// extern "C"
 //{
 //	/// @brief Obtains a plugin instance and registers it for engine lifecycle dispatch.
 //	/// @param pluginName Plugin's registered name.
@@ -333,4 +333,4 @@ namespace Core
 //	{
 //		return Core::PluginManager::GetInstance()->GetPlugin(pluginName);
 //	}
-//}
+// }

@@ -249,6 +249,7 @@ namespace Editor
 
 	private:
 		Common::ActorData* mData;
+		EditorScene*	   mOwner;
 
 		bool   mIsFocused;		// Is this item clicked on Foxtrot Editor's Hierarchy menu?
 		bool   mIsDisplayed;	// Is this item displayed on Hierarchy menu during this frame?

@@ -132,6 +132,7 @@ namespace Editor
 		mData->DrawOrder  = 0;
 
 		SwitchTransformToEditor();
+		mOwner = EditorSceneManager::GetInstance()->GetEditorScene();
 	}
 
 	EditorElement::EditorElement(Core::IActor* actor, int id)
@@ -159,6 +160,7 @@ namespace Editor
 		CopyComponentsFrom(actor);
 
 		SwitchTransformToEditor();
+		mOwner = EditorSceneManager::GetInstance()->GetEditorScene();
 	}
 
 	EditorElement::EditorElement(Core::IActor* actor, int id, bool deepCpyChild)
@@ -191,12 +193,14 @@ namespace Editor
 		CopyComponentsFrom(actor);
 
 		SwitchTransformToEditor();
+		mOwner = EditorSceneManager::GetInstance()->GetEditorScene();
 	}
 
 	EditorElement::EditorElement(Core::FTPremade* premade, int id)
 		: EditorElement(reinterpret_cast<Core::IActor*>(premade->GetOrigin()), id)
 	{
 		SwitchTransformToEditor();
+		mOwner = EditorSceneManager::GetInstance()->GetEditorScene();
 	}
 
 	void EditorElement::AddChild(IActor* child)
@@ -525,8 +529,7 @@ namespace Editor
 		if (!mData)
 			return;
 
-		EditorScene* scene = EditorSceneManager::GetInstance()->GetEditorScene();
-		Common::FTDS::DynamicArray<Common::IActor*>* sceneActors = scene ? scene->Actors() : nullptr;
+		Common::FTDS::DynamicArray<Common::IActor*>* sceneActors = mOwner ? mOwner->Actors() : nullptr;
 
 		if (mData->Parent)
 		{

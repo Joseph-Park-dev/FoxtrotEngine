@@ -428,7 +428,7 @@ namespace Editor
 
 			mViewport->BeginRender(mRenderer);
 			RenderScene(mRenderer, mEditorCamera, true);
-			D3D11::DebugShapes::GetInstance()->Render(mRenderer);
+			D3D11::DebugShapes::GetInstance()->Render(mRenderer, mEditorCamera);
 			mViewport->EndRender(mRenderer);
 		}
 
@@ -441,9 +441,11 @@ namespace Editor
 				mGameCamera->Data()->ResY = mGameWin->GetHeight();
 			}
 			RenderScene(mRenderer, mGameCamera, false);
-			D3D11::DebugShapes::GetInstance()->Render(mRenderer);
+			D3D11::DebugShapes::GetInstance()->Render(mRenderer, mGameCamera);
 			mGameWin->EndRender(mRenderer);
 		}
+
+		D3D11::DebugShapes::GetInstance()->ClearFrameLines();
 
 		if (mEditorWin && mRenderer)
 		{

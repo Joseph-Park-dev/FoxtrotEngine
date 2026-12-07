@@ -104,6 +104,15 @@ namespace D3D11
 			resDef.FileName,
 			DBG_NEW FTVertexShader(resDef, renderer));
 
+		vsPath			= shaders;
+		resDef.FileName = "DebugLineVS.hlsl";
+		vsPath.Append(resDef.FileName);
+		resDef.Path = vsPath.C_Str();
+
+		VS.Insert(
+			resDef.FileName,
+			DBG_NEW FTVertexShader(resDef, renderer));
+
 		// 2D texture vertex shader
 		vsPath			= shaders;
 		resDef.FileName = "TextureVS.hlsl";
@@ -374,6 +383,23 @@ namespace D3D11
 			psoDef.PrimTopology = D3D11_PRIMITIVE_TOPOLOGY_POINTLIST;
 
 			if (psoDef.VS && psoDef.GS && psoDef.PS)
+				mPSOs->AddResource(psoDef.FileName, DBG_NEW D3D11PSO(psoDef));
+		}
+
+		{
+			psoDef.FileName = "DebugLinePSO";
+			psoDef.Path		= Common::ChunkKey::NullVal::NULL_OBJECT;
+
+			psoDef.VS			= shaderValue(VS, "DebugLineVS.hlsl");
+			psoDef.GS			= nullptr;
+			psoDef.PS			= shaderValue(PS, "DebugShapePS.hlsl");
+			psoDef.BS			= nullptr;
+			psoDef.DSS			= nullptr;
+			psoDef.RS			= WireframeRS;
+			psoDef.SS			= SamplerState;
+			psoDef.PrimTopology = D3D11_PRIMITIVE_TOPOLOGY_LINELIST;
+
+			if (psoDef.VS && psoDef.PS)
 				mPSOs->AddResource(psoDef.FileName, DBG_NEW D3D11PSO(psoDef));
 		}
 	}

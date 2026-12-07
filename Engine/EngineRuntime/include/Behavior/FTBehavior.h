@@ -81,6 +81,7 @@ namespace Core
 		/// @brief Returns the owner used by this behavior.
 		/// @return Borrowed owner, or nullptr.
 		CORE_API virtual Common::IActor* GetOwner() override;
+		CORE_API virtual Common::IActor* GetOwner() const;
 		/// @brief Copies this behavior onto the target actor.
 		/// @param actor Actor that receives the copy.
 		/// @note The base implementation does not create a derived instance. Game::Script supplies that.

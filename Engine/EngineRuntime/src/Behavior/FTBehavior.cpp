@@ -105,6 +105,11 @@ namespace Core
 		return mOwner;
 	}
 
+	CORE_API Common::IActor* FTBehavior::GetOwner() const
+	{
+		return mOwner;
+	}
+
 	/// @brief Copies this behavior onto the target actor.
 	/// @param actor Actor that receives the copy.
 	void FTBehavior::CloneTo(Common::IActor* actor)

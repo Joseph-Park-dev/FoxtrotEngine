@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "hooks": {
+    "afterFileEdit": [
+      {
+        "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"$env:USERPROFILE\\.cursor\\hooks\\git-diff-memory.ps1\"",
+        "timeout": 10
+      }
+    ],
+    "stop": [
+      {
+        "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"$env:USERPROFILE\\.cursor\\hooks\\stop-metrics.ps1\"",
+        "timeout": 10
+      }
+    ]
+  }
+}

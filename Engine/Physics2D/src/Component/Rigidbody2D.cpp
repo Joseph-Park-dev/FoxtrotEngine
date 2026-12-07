@@ -8,6 +8,8 @@
 
 #include "Component/Rigidbody2D.h"
 
+#include <cstring>
+
 #include "Actor/IActor.h"
 #include "Actor/Transform.h"
 #include "Debugging/DebugMemAlloc.h"
@@ -46,8 +48,16 @@ namespace Physics2D
 		return mBodyID;
 	}
 
+	bool Rigidbody2D::IsPhysicsWorldValid()
+	{
+		return GetPhysics2D() != nullptr && b2World_IsValid(GetPhysics2DWorldID());
+	}
+
 	Math::FTVector2 Rigidbody2D::GetLinearVelocity()
 	{
+		if (!b2Body_IsValid(mBodyID))
+			return Math::FTVector2();
+
 		b2Vec2 vel = b2Body_GetLinearVelocity(mBodyID);
 		return Math::FTVector2(vel.x, vel.y);
 	}
@@ -58,6 +68,39 @@ namespace Physics2D
 			return;
 
 		b2Body_SetLinearVelocity(mBodyID, ToB2Vec2(velocity));
+	}
+
+	void Rigidbody2D::SetBodyType(int bodyType)
+	{
+		if (bodyType < ChunkKey::Rigidbody2D::BODY_TYPE_STATIC)
+			bodyType = ChunkKey::Rigidbody2D::BODY_TYPE_STATIC;
+		if (bodyType > ChunkKey::Rigidbody2D::BODY_TYPE_DYNAMIC)
+			bodyType = ChunkKey::Rigidbody2D::BODY_TYPE_DYNAMIC;
+
+		mBodyDefCache.type = static_cast<b2BodyType>(bodyType);
+
+		if (!b2Body_IsValid(mBodyID))
+			return;
+
+		if (b2Body_GetType(mBodyID) != mBodyDefCache.type)
+			b2Body_SetType(mBodyID, mBodyDefCache.type);
+
+		if (mBodyDefCache.type != b2_dynamicBody)
+			return;
+
+		if (b2Body_GetMass(mBodyID) <= 0.f)
+		{
+			b2Body_UpdateMassFromShapes(mBodyID);
+			if (b2Body_GetMass(mBodyID) <= 0.f)
+			{
+				b2MassData mass		   = {};
+				mass.mass			   = 1.f;
+				mass.center			   = b2Vec2{ 0.f, 0.f };
+				mass.rotationalInertia = 1.f;
+				b2Body_SetMassData(mBodyID, mass);
+			}
+			b2Body_SetAwake(mBodyID, true);
+		}
 	}
 
 	void Rigidbody2D::Initialize()
@@ -106,10 +149,9 @@ namespace Physics2D
 	Rigidbody2D::Rigidbody2D(Common::IActor* owner)
 		: mOwner(owner)
 		, mBodyID(b2_nullBodyId)
-#ifdef FOXTROT_EDITOR
 		, mBodyDefCache(b2DefaultBodyDef())
-#endif
 	{
+		RegisterOwnedComponent(this);
 	}
 
 	Rigidbody2D::~Rigidbody2D()
@@ -122,14 +164,9 @@ namespace Physics2D
 	void Rigidbody2D::CloneTo(Common::IActor* actor)
 	{
 		Rigidbody2D* newComp = DBG_NEW Rigidbody2D(actor);
-#ifdef FOXTROT_EDITOR
-		// Keep the authored body definition only. Creating a body here runs during editor UI,
-		// including Edit Premade, while the Box2D world may be missing or locked.
 		newComp->mBodyDefCache = mBodyDefCache;
-#endif
 		if (actor && actor->GetComponents())
 			actor->GetComponents()->PushBack(newComp);
-		RegisterOwnedComponent(newComp);
 	}
 
 	void Rigidbody2D::SaveProperties(std::ofstream& ofs)
@@ -139,7 +176,7 @@ namespace Physics2D
 		Common::FileIOHelper::SaveFloat(ofs, ChunkKey::Rigidbody2D::ANGULAR_DAMPING, mBodyDefCache.angularDamping);
 		Common::FileIOHelper::SaveFloat(ofs, ChunkKey::Rigidbody2D::ANGULAR_VELOCITY, mBodyDefCache.angularVelocity);
 		Common::FileIOHelper::SaveBool(ofs, ChunkKey::Rigidbody2D::ENABLE_SLEEP, mBodyDefCache.enableSleep);
-		Common::FileIOHelper::SaveBool(ofs, ChunkKey::Rigidbody2D::FIXED_ROTATION, mBodyDefCache.fixedRotation);
+		Common::FileIOHelper::SaveBool(ofs, ChunkKey::Rigidbody2D::FIXED_ROTATION, mBodyDefCache.motionLocks.angularZ);
 		Common::FileIOHelper::SaveFloat(ofs, ChunkKey::Rigidbody2D::GRAVITY_SCALE, mBodyDefCache.gravityScale);
 		Common::FileIOHelper::SaveBool(ofs, ChunkKey::Rigidbody2D::IS_AWAKE, mBodyDefCache.isAwake);
 		Common::FileIOHelper::SaveBool(ofs, ChunkKey::Rigidbody2D::IS_BULLET, mBodyDefCache.isBullet);
@@ -189,7 +226,7 @@ namespace Physics2D
 		Common::FileIOHelper::LoadBool(ifs, bodyDef.isBullet);
 		Common::FileIOHelper::LoadBool(ifs, bodyDef.isAwake);
 		Common::FileIOHelper::LoadFloat(ifs, bodyDef.gravityScale);
-		Common::FileIOHelper::LoadBool(ifs, bodyDef.fixedRotation);
+		Common::FileIOHelper::LoadBool(ifs, bodyDef.motionLocks.angularZ);
 		Common::FileIOHelper::LoadBool(ifs, bodyDef.enableSleep);
 		Common::FileIOHelper::LoadFloat(ifs, bodyDef.angularVelocity);
 		Common::FileIOHelper::LoadFloat(ifs, bodyDef.angularDamping);
@@ -201,12 +238,10 @@ namespace Physics2D
 			bodyDef.rotation = b2MakeRot(GetOwner()->GetTransform()->GetWorldRotation().z);
 		}
 
+		mBodyDefCache = bodyDef;
+
 		if (GetPhysics2D())
 			mBodyID = b2CreateBody(GetPhysics2DWorldID(), &bodyDef);
-
-#ifdef FOXTROT_EDITOR
-		mBodyDefCache = bodyDef;
-#endif
 	}
 
 void Rigidbody2D::PrepareForSimulation()
@@ -216,10 +251,7 @@ void Rigidbody2D::PrepareForSimulation()
 
 		if (!b2Body_IsValid(mBodyID))
 		{
-			b2BodyDef bodyDef = b2DefaultBodyDef();
-#ifdef FOXTROT_EDITOR
-			bodyDef = mBodyDefCache;
-#endif
+			b2BodyDef bodyDef = mBodyDefCache;
 			if (GetOwner() && GetOwner()->GetTransform())
 			{
 				bodyDef.position = ToB2Vec2(GetOwner()->GetTransform()->GetWorldPosition());
@@ -230,11 +262,9 @@ void Rigidbody2D::PrepareForSimulation()
 		if (!b2Body_IsValid(mBodyID))
 			return;
 
-#ifdef FOXTROT_EDITOR
 		if (b2Body_GetType(mBodyID) != mBodyDefCache.type)
 			b2Body_SetType(mBodyID, mBodyDefCache.type);
 		b2Body_SetGravityScale(mBodyID, mBodyDefCache.gravityScale);
-#endif
 
 		bool shapesAdded = false;
 		if (GetOwner() && GetOwner()->GetComponents())
@@ -291,7 +321,7 @@ void Rigidbody2D::PrepareForSimulation()
 		history->UpdateFloatValue(ChunkKey::Rigidbody2D::ANGULAR_DAMPING, mBodyDefCache.angularDamping, Editor::FLOATMOD_SPEED);
 		history->UpdateFloatValue(ChunkKey::Rigidbody2D::ANGULAR_VELOCITY, mBodyDefCache.angularVelocity, Editor::FLOATMOD_SPEED);
 		history->UpdateBoolValue(ChunkKey::Rigidbody2D::ENABLE_SLEEP, mBodyDefCache.enableSleep);
-		history->UpdateBoolValue(ChunkKey::Rigidbody2D::FIXED_ROTATION, mBodyDefCache.fixedRotation);
+		history->UpdateBoolValue(ChunkKey::Rigidbody2D::FIXED_ROTATION, mBodyDefCache.motionLocks.angularZ);
 		history->UpdateFloatValue(ChunkKey::Rigidbody2D::GRAVITY_SCALE, mBodyDefCache.gravityScale, Editor::FLOATMOD_SPEED);
 		history->UpdateBoolValue(ChunkKey::Rigidbody2D::IS_AWAKE, mBodyDefCache.isAwake);
 		history->UpdateBoolValue(ChunkKey::Rigidbody2D::IS_BULLET, mBodyDefCache.isBullet);

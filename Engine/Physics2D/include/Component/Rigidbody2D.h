@@ -17,8 +17,15 @@
 
 #include <box2d/box2d.h>
 
+namespace Common
+{
+	class IActor;
+}
+
 namespace Physics2D
 {
+	class Collider2D;
+
 	namespace ChunkKey
 	{
 		namespace Rigidbody2D
@@ -60,6 +67,15 @@ namespace Physics2D
 		/// </summary>
 		PHYSICS2D_API Math::FTVector2 GetLinearVelocity();
 		PHYSICS2D_API void			  SetLinearVelocity(Math::FTVector2 velocity);
+		/// <summary>
+		/// Sets body type using ChunkKey::Rigidbody2D BODY_TYPE_* values. Updates simulation when the body exists.
+		/// </summary>
+		PHYSICS2D_API void SetBodyType(int bodyType);
+
+		/// <summary>
+		/// True when the Physics2D plugin has created a valid Box2D world (safe for queries from game scripts).
+		/// </summary>
+		PHYSICS2D_API static bool IsPhysicsWorldValid();
 
 	public:
 		void Initialize() override;
@@ -86,6 +102,8 @@ namespace Physics2D
 	private:
 		void PrepareForSimulation();
 
+		b2BodyDef mBodyDefCache;
+
 #ifdef FOXTROT_EDITOR
 	public:
 		void EditorUpdate(float deltaTime) override;
@@ -93,8 +111,6 @@ namespace Physics2D
 		void EditorUIUpdate() override;
 
 	private:
-		b2BodyDef mBodyDefCache;
-
 		void UpdateBodyType();
 #endif
 	};

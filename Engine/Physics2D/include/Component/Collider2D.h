@@ -12,6 +12,8 @@
 #pragma once
 #include "Component/IComponent.h"
 
+#include "Plugin/Physics2DExports.h"
+
 #include "box2d/box2d.h"
 #include "FTMath.h"
 
@@ -46,15 +48,31 @@ namespace Physics2D
 		}
 
 		Common::IActor* GetOwner() override;
+		Common::IActor* GetOwner() const;
 
 	public:
-		b2ShapeId&			GetShapeID();
+		PHYSICS2D_API b2ShapeId&			GetShapeID();
 		Math::FTVector2		GetOffsetPos() const;
 		Math::FTVector2&	GetOffsetPosRef();
-		Math::FTVector2		GetFinalPosition() const;
+		PHYSICS2D_API Math::FTVector2		GetFinalPosition() const;
 		CollisionStatesMap& GetCollisionStates();
 
 		void SetOffsetPos(Math::FTVector2 offsetPos);
+
+		/// <summary>
+		/// World-space Y of the collider AABB bottom edge.
+		/// </summary>
+		PHYSICS2D_API float GetBottomYWorld() const;
+
+		/// <summary>
+		/// Full vertical extent of the collider AABB in world space.
+		/// </summary>
+		PHYSICS2D_API float GetBoundsHeightWorld() const;
+
+		/// <summary>
+		/// Downward ray from this collider's bottom center; returns true if another shape is hit (not this collider).
+		/// </summary>
+		PHYSICS2D_API bool RaycastHasColliderBelow(float sensorLength) const;
 
 	public:
 		virtual void Initialize() override;
@@ -75,12 +93,12 @@ namespace Physics2D
 		void SaveProperties(std::ofstream& ofs) override;
 		void LoadProperties(std::ifstream& ifs) override;
 
+#ifdef FOXTROT_EDITOR
 	protected:
 		bool IsShowingDebugShape();
 
 		void SetShowDebugShape(bool isShowing);
 
-#ifdef FOXTROT_EDITOR
 	public:
 		void EditorUpdate(float deltaTime) override;
 		void EditorRender(Graphics::IRenderer* renderer, Graphics::ICamera* camInst) override;
@@ -95,6 +113,11 @@ namespace Physics2D
 
 	protected:
 		Common::IActor* mOwner;
+
+		virtual void ComputeWorldVerticalBoundsFallback(float& minY, float& maxY) const;
+
+	private:
+		void GetWorldVerticalBounds(float& minY, float& maxY) const;
 
 	private:
 		b2ShapeId		   mShapeID;

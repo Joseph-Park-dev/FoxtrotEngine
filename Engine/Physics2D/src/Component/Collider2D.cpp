@@ -7,10 +7,12 @@
 // ----------------------------------------------------------------
 
 #include "Component/Collider2D.h"
+#include "Component/Rigidbody2D.h"
 #include "Plugin/Physics2D.h"
 
 #include "Actor/IActor.h"
 #include "Actor/Transform.h"
+#include "box2d/id.h"
 #include "Debugging/DebugMemAlloc.h"
 #include "FileSystem/FileIOHelper.h"
 #include "FTDS/Dynamic/DynamicArray.h"
@@ -22,6 +24,11 @@
 namespace Physics2D
 {
 	Common::IActor* Collider2D::GetOwner()
+	{
+		return mOwner;
+	}
+
+	Common::IActor* Collider2D::GetOwner() const
 	{
 		return mOwner;
 	}
@@ -51,14 +58,78 @@ namespace Physics2D
 		return mOffset;
 	}
 
-	void Collider2D::SetShowDebugShape(bool isShowing)
-	{
-		mShowDebugShape = isShowing;
-	}
-
 	void Collider2D::SetOffsetPos(Math::FTVector2 offsetPos)
 	{
 		mOffset = offsetPos;
+	}
+
+	void Collider2D::GetWorldVerticalBounds(float& minY, float& maxY) const
+	{
+		if (b2Shape_IsValid(mShapeID))
+		{
+			const b2AABB bounds = b2Shape_GetBounds(mShapeID);
+			minY				= bounds.lowerBound.y;
+			maxY				= bounds.upperBound.y;
+			return;
+		}
+
+		ComputeWorldVerticalBoundsFallback(minY, maxY);
+	}
+
+	float Collider2D::GetBottomYWorld() const
+	{
+		float minY = 0.f;
+		float maxY = 0.f;
+		GetWorldVerticalBounds(minY, maxY);
+		return minY;
+	}
+
+	float Collider2D::GetBoundsHeightWorld() const
+	{
+		float minY = 0.f;
+		float maxY = 0.f;
+		GetWorldVerticalBounds(minY, maxY);
+		return maxY - minY;
+	}
+
+	bool Collider2D::RaycastHasColliderBelow(float sensorLength) const
+	{
+		if (sensorLength <= 0.f || !Rigidbody2D::IsPhysicsWorldValid())
+			return false;
+
+		float		  minY	 = GetBottomYWorld();
+		float		  centerX = GetFinalPosition().x;
+		const b2ShapeId shapeId = mShapeID;
+
+		if (b2Shape_IsValid(shapeId))
+		{
+			const b2AABB bounds = b2Shape_GetBounds(shapeId);
+			centerX				= (bounds.lowerBound.x + bounds.upperBound.x) * 0.5f;
+			minY				= bounds.lowerBound.y;
+		}
+
+		const b2Vec2	 translation = { 0.f, -sensorLength };
+		const b2QueryFilter filter	   = b2DefaultQueryFilter();
+		const b2RayResult result = b2World_CastRayClosest(
+			GetPhysics2DWorldID(),
+			b2Pos{ centerX, minY },
+			translation,
+			filter);
+
+		if (!result.hit)
+			return false;
+
+		if (b2Shape_IsValid(shapeId) && B2_ID_EQUALS(result.shapeId, shapeId))
+			return false;
+
+		return true;
+	}
+
+	void Collider2D::ComputeWorldVerticalBoundsFallback(float& minY, float& maxY) const
+	{
+		const float y = GetFinalPosition().y;
+		minY		  = y;
+		maxY		  = y;
 	}
 
 	void Collider2D::Initialize()
@@ -100,8 +171,11 @@ namespace Physics2D
 		, mShapeID(b2_nullShapeId)
 		, mOffset(0.f, 0.f)
 		, mFinalPosition(0.f, 0.f)
+#ifdef FOXTROT_EDITOR
 		, mShowDebugShape(false)
+#endif
 	{
+		RegisterOwnedComponent(this);
 	}
 
 	Collider2D::Collider2D(const Collider2D& origin)
@@ -109,7 +183,9 @@ namespace Physics2D
 		, mShapeID(b2_nullShapeId)
 		, mOffset(origin.mOffset)
 		, mFinalPosition(origin.mFinalPosition)
+#ifdef FOXTROT_EDITOR
 		, mShowDebugShape(origin.mShowDebugShape)
+#endif
 	{
 	}
 
@@ -126,22 +202,30 @@ namespace Physics2D
 		newCollider->mOffset	= mOffset;
 		if (actor && actor->GetComponents())
 			actor->GetComponents()->PushBack(newCollider);
-		RegisterOwnedComponent(newCollider);
 	}
 
 	void Collider2D::SaveProperties(std::ofstream& ofs)
 	{
+#ifdef FOXTROT_EDITOR
 		Common::FileIOHelper::SaveBool(ofs, ChunkKey::Collider2D::SHOW_DEBUG_SHAPE, mShowDebugShape);
+#endif
 		Common::FileIOHelper::SaveVector2(ofs, ChunkKey::Collider2D::OFFSET, mOffset);
 	}
 
 	void Collider2D::LoadProperties(std::ifstream& ifs)
 	{
 		Common::FileIOHelper::LoadVector2(ifs, mOffset);
+#ifdef FOXTROT_EDITOR
 		Common::FileIOHelper::LoadBool(ifs, mShowDebugShape);
+#endif
 	}
 
 #ifdef FOXTROT_EDITOR
+	void Collider2D::SetShowDebugShape(bool isShowing)
+	{
+		mShowDebugShape = isShowing;
+	}
+
 	void Collider2D::EditorUpdate(float deltaTime)
 	{
 		(void)deltaTime;

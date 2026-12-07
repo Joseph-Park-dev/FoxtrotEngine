@@ -48,8 +48,11 @@ namespace Common
 
 			for (size_t i = 0; i < Components->Size(); ++i)
 			{
-				delete Components->At(i);
-				Components->At(i) = nullptr;
+				if (Components->At(i))
+				{
+					delete Components->At(i);
+					Components->At(i) = nullptr;
+				}
 			}
 			delete Components;
 
@@ -69,10 +72,10 @@ namespace Common
 		template <typename COMP>
 		COMP* AddComponent()
 		{
-			COMP*  comp		   = new COMP(Owner);
-			//int	   updateOrder = comp->GetUpdateOrder();
-			auto   iter		   = Components->Begin();
-			size_t iterPos	   = 0;
+			COMP* comp = new COMP(Owner);
+			// int	   updateOrder = comp->GetUpdateOrder();
+			auto   iter	   = Components->Begin();
+			size_t iterPos = 0;
 			/*for (; iter != Components->End(); ++iter)
 			{
 				if (!(*iter))

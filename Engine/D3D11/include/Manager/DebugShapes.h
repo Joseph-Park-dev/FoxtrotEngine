@@ -18,13 +18,19 @@
 #include <d3d11.h>
 #include <wrl.h>
 
-#include "Utility/SingletonMacro.h"
 #include "FTDS/Dynamic/DynamicArray.h"
+#include "FTMath.h"
+
+namespace Graphics
+{
+	class ICamera;
+}
 
 namespace D3D11
 {
 	class FTRectangle;
 	class FTShape;
+	struct DebugShapesLineState;
 	class D3D11Renderer;
 	class D3D11PSO;
 
@@ -33,24 +39,20 @@ namespace D3D11
 	{
 	public:
 		/// @brief Returns the shared instance used by this manager.
-		/// @return Borrowed singleton pointer; do not delete it directly.
-		/// @note Synchronize concurrent initialization, access, and destruction externally.
 		D3D11_API static DebugShapes* GetInstance();
 		/// @brief Deletes the shared instance and clears the singleton pointer.
-		/// @note Invalidates borrowed pointers to the instance; synchronize concurrent access externally.
 		D3D11_API static void Destroy();
-		/// @brief Disables copying so the instance's managed state cannot be duplicated.
-		/// @note Unnamed parameter (const DebugShapes&): reserved by this interface or unused by this implementation.
+
 		DebugShapes(const DebugShapes&) = delete;
-	protected:
-		/// @brief Initializes the debug-geometry registry.
-		D3D11_API DebugShapes();
-		/// @brief Releases the resources managed by this instance during destruction.
-		D3D11_API ~DebugShapes();
-	private:
-		static DebugShapes* mInstance;
+
 	public:
 		D3D11_API FTRectangle* AddRectangle();
+
+		/// @brief Queues a world-space debug line for the current frame.
+		/// @param startPos Line start in world space.
+		/// @param endPos Line end in world space.
+		/// @param color RGB color (0–1).
+		D3D11_API void DrawLine(const Math::FTVector3& startPos, const Math::FTVector3& endPos, const Math::FTVector3& color);
 		// Adds the created shape to the std::vector.
 		/// @brief Registers a shape for subsequent rendering.
 		/// @param shape Shape to register, remove, or render.
@@ -74,15 +76,35 @@ namespace D3D11
 
 		// Batch renders shapes.
 		// It is not necessary to render shapes manually from the Components
+		/// @brief Clears queued world-space lines after all render passes for the frame.
+		D3D11_API void ClearFrameLines();
+
 		/// @brief Submits this object's graphics work for the current frame.
 		/// @param renderer Renderer providing the graphics device and current render state.
-		D3D11_API void Render(D3D11::D3D11Renderer* renderer);
+		/// @param camera View/projection for this pass (world-space queued lines). Falls back to game camera when null.
+		D3D11_API void Render(D3D11::D3D11Renderer* renderer, Graphics::ICamera* camera = nullptr);
+
+		void			   RenderQueuedLines(D3D11Renderer* renderer, Graphics::ICamera* camera);
+		Graphics::ICamera* ResolveGameCamera();
 
 	private:
 		Common::FTDS::DynamicArray<FTShape*>* mShapes;
+		DebugShapesLineState*				  mLineState;
 
 	private:
-		D3D11Renderer* mRenderer;
-		D3D11PSO* mPSO;
+		D3D11Renderer*	   mRenderer;
+		Graphics::ICamera* mCamera;
+		D3D11PSO*		   mShapePSO;
+		D3D11PSO*		   mLinePSO;
+
+		static constexpr const char* DEBUG_SHAPE_PSO = "DebugShapePSO";
+		static constexpr const char* DEBUG_LINE_PSO	 = "DebugLinePSO";
+
+	protected:
+		D3D11_API DebugShapes();
+		D3D11_API ~DebugShapes();
+
+	private:
+		static DebugShapes* mInstance;
 	};
 } // namespace D3D11

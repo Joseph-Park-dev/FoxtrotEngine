@@ -106,6 +106,7 @@ namespace Editor
 						dll.Clear();
 					}
 				}
+				Common::FileIOHelper::EndBufferedLoad(dllList);
 			}
 			catch (...)
 			{
@@ -132,5 +133,6 @@ namespace Editor
 	/// @brief Releases record nodes owned by the factory map.
 	ComponentRegistry::~ComponentRegistry()
 	{
+		mComponentFactories.Clear();
 	}
 } // namespace Editor

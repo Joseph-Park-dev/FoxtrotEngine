@@ -67,6 +67,7 @@ namespace Core
 
 		bool mIsRunning;
 		bool mIsUpdating;
+		bool mEngineShutDown;
 
 	private:
 		/// @brief Reads the configured game data needed to initialize runtime content.

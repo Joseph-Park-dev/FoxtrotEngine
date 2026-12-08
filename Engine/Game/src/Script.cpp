@@ -17,6 +17,8 @@
 #include "FTDS/Dynamic/DynamicArray.h"
 #include "FTDS/Static/HashMap.h"
 #include "Foxtrot/Runtime/RuntimeApi.h"
+#include "EventSystem/EventFunctions.h"
+#include "FileSystem/IChunkLoader.h"
 #include "InputSystem/IInputDevice.h"
 #include "Manager/PluginManager.h"
 #include "Plugin/IPlugin.h"
@@ -81,6 +83,9 @@ namespace
 	template <typename Func>
 	void ForActiveScripts(Func&& call)
 	{
+		if (Core::IsChunkLoadInProgress() || Core::IsPluginModuleReloadInProgress())
+			return;
+
 		Common::FTDS::DynamicArray<Game::Script*>& scripts = LiveScripts();
 		size_t index = 0;
 		while (index < scripts.GetSize())
@@ -93,7 +98,13 @@ namespace
 			}
 
 			Common::IActor* owner = script->GetOwner();
-			if (!owner || !owner->GetIsActive() || !script->GetIsActive())
+			if (!owner)
+			{
+				UnregisterLive(script);
+				continue;
+			}
+
+			if (!Core::IsActorActive(owner) || !script->GetIsActive())
 			{
 				++index;
 				continue;
@@ -148,6 +159,9 @@ namespace
 
 		void ProcessInput() override
 		{
+			if (!Core::FTCore::GetInstance()->GetIsUpdating())
+				return;
+
 			if (!mInputDevice)
 				CacheInputDevice();
 			if (!mInputDevice)
@@ -321,6 +335,7 @@ namespace Game
 	/// @brief Destroys the script plugin owned by the Game module.
 	void DestroyScriptPlugin()
 	{
+		LiveScripts().Clear();
 		if (!gPlugin)
 			return;
 		gPlugin->ShutDown();

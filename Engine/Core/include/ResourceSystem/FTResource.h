@@ -109,8 +109,8 @@ namespace Common
 		explicit FTResource(FTResourceDef& resDef)
 			: mMetaData(DBG_NEW ResourceData())
 		{
-			mMetaData->FileName = new Common::FTDS::String(resDef.FileName);
-			mMetaData->Path = new Common::FTDS::String(resDef.Path);
+			mMetaData->FileName = DBG_NEW Common::FTDS::String(resDef.FileName);
+			mMetaData->Path		= DBG_NEW Common::FTDS::String(resDef.Path);
 #ifdef FOXTROT_EDITOR
 			mMetaData->RefCount = resDef.RefCount;
 #endif

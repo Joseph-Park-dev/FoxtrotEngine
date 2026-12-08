@@ -1,12 +1,13 @@
 #include "Actor/ActorData.h"
 
+#include <cstring>
 #include <fstream>
 
 #define WIN32_LEAN_AND_MEAN
 #include <Windows.h>
 
-#include "Actor/IActor.h"
 #include "Actor/ActorGroup.h"
+#include "Actor/IActor.h"
 #include "FileSystem/FileIOHelper.h"
 #include "FileSystem/DLLPath.h"
 #include "Actor/Transform.h"
@@ -14,6 +15,7 @@
 #include "FTDS/Static/HashMap.h"
 #include "Debugging/DebugFuncs.h"
 #include "Manager/PluginManager.h"
+#include "Manager/TagManager.h"
 
 namespace
 {
@@ -107,10 +109,12 @@ namespace
 						dll.Clear();
 					}
 				}
+				Common::FileIOHelper::EndBufferedLoad(dllList);
 			}
 			catch (...)
 			{
 				queriedGame = false;
+				Common::FileIOHelper::EndBufferedLoad(dllList);
 				Common::Debug::LogError(__LINE__, __FILE__, "Failed to read DLL List.ftconfig");
 			}
 		}
@@ -254,28 +258,6 @@ namespace Common
 		});
 	}
 
-	/// @brief Returns the actor group used by this actor data.
-	/// @return Current actor group.
-	Common::ActorGroup Common::ActorData::GetActorGroup() const
-	{
-		return ActorGroup;
-	}
-
-	/// @brief Returns the actor group ref used by this actor data.
-	/// @return Borrowed access to the actor group ref.
-	/// @note Changes through the returned reference affect this object's stored state.
-	Common::ActorGroup& Common::ActorData::GetActorGroupRef()
-	{
-		return ActorGroup;
-	}
-
-	/// @brief Returns the actor group ptr used by this actor data.
-	/// @return Borrowed access to the actor group ptr.
-	Common::ActorGroup* Common::ActorData::GetActorGroupPtr()
-	{
-		return &ActorGroup;
-	}
-
 	/// @brief Returns the name used by this actor data.
 	/// @return Current name.
 	Common::FTDS::String Common::ActorData::GetName()
@@ -347,6 +329,30 @@ namespace Common
 		return DrawOrder;
 	}
 
+	Common::ActorGroup Common::ActorData::GetActorGroup() const
+	{
+		return ActorGroup;
+	}
+
+	Common::ActorGroup& Common::ActorData::GetActorGroupRef()
+	{
+		return ActorGroup;
+	}
+
+	Common::ActorGroup* Common::ActorData::GetActorGroupPtr()
+	{
+		return &ActorGroup;
+	}
+
+	void Common::ActorData::SyncActorGroupFromTag()
+	{
+		const char* tagName = Core::TagManager::GetInstance()->GetTagName(Tag);
+		if (tagName && tagName[0])
+			ActorGroup = ActorGroupUtil::GetActorGroup(Common::FTDS::String(tagName));
+		else
+			ActorGroup = ActorGroup::DEFAULT;
+	}
+
 	/// @brief Updates the name used by subsequent operations.
 	/// @param name Replacement name.
 	void Common::ActorData::SetName(Common::FTDS::String&& name)
@@ -361,11 +367,15 @@ namespace Common
 		IsActive = isActive;
 	}
 
-	/// @brief Updates the actor group used by subsequent operations.
-	/// @param group Replacement actor group.
 	void Common::ActorData::SetActorGroup(Common::ActorGroup group)
 	{
 		ActorGroup = group;
+		const char* name = ActorGroupUtil::GetActorGroupStr(group);
+		if (!name || !name[0] || std::strcmp(name, "NOT_ASSIGNED") == 0)
+			return;
+
+		const int tagIdx = Core::TagManager::GetInstance()->EnsureTag(name);
+		Tag				   = 0 <= tagIdx ? tagIdx : Common::DefaultVal::TAG;
 	}
 
 	/// @brief Updates the state used by subsequent operations.
@@ -444,7 +454,11 @@ namespace Common
 		Common::FileIOHelper::SaveInt(ofs, ChunkKey::ID::ID, ID);
 		Transform->SaveProperties(ofs);
 		Common::FileIOHelper::SaveInt(ofs, ChunkKey::DRAW_ORDER, DrawOrder);
-		Common::FileIOHelper::SaveString(ofs, ChunkKey::ACTOR_GROUP, ActorGroupUtil::GetActorGroupStr(ActorGroup));
+		const char* tagName = Core::TagManager::GetInstance()->GetTagName(Tag);
+		if (tagName)
+			Common::FileIOHelper::SaveString(ofs, ChunkKey::TAG, tagName);
+		else
+			Common::FileIOHelper::SaveString(ofs, ChunkKey::TAG, "Default");
 		Common::FileIOHelper::SaveBool(ofs, ChunkKey::STATE, IsActive);
 
 		if (Parent)
@@ -501,13 +515,31 @@ namespace Common
 
 		Common::FileIOHelper::LoadBool(ifs, ChunkKey::STATE, IsActive);
 
-		Common::FTDS::String actorGroupStr;
-		Common::FileIOHelper::LoadBasicString(ifs, ChunkKey::ACTOR_GROUP, actorGroupStr);
-		ActorGroup = ActorGroupUtil::GetActorGroup(actorGroupStr);
+		Common::FTDS::String legacyActorGroupStr;
+		Common::FileIOHelper::LoadBasicString(ifs, ChunkKey::ACTOR_GROUP_LEGACY, legacyActorGroupStr);
 
 		Common::FileIOHelper::LoadInt(ifs, ChunkKey::DRAW_ORDER, DrawOrder);
 		Common::FileIOHelper::LoadInt(ifs, ChunkKey::ID::ID, ID);
 		Common::FileIOHelper::LoadBasicString(ifs, ChunkKey::NAME, Name);
+
+		Common::FTDS::String tagStr;
+		Common::FileIOHelper::LoadBasicString(ifs, ChunkKey::TAG, tagStr);
+		if (!tagStr.IsEmpty())
+		{
+			const int tagIdx = Core::TagManager::GetInstance()->HashTag(tagStr.C_Str());
+			Tag			 = 0 <= tagIdx ? tagIdx : Common::DefaultVal::TAG;
+		}
+		else if (!legacyActorGroupStr.IsEmpty())
+		{
+			const char* legacy = legacyActorGroupStr.C_Str();
+			if (legacy && legacy[0] && strcmp(legacy, "DEFAULT") != 0 && strcmp(legacy, "NOT_ASSIGNED") != 0)
+			{
+				const int tagIdx = Core::TagManager::GetInstance()->EnsureTag(legacy);
+				Tag				 = 0 <= tagIdx ? tagIdx : Common::DefaultVal::TAG;
+			}
+		}
+
+		SyncActorGroupFromTag();
 	}
 
 	/// @brief Restores actor components through the available plugin factories.

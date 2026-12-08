@@ -71,6 +71,7 @@ copy /Y "$(TargetDir)$(TargetName).pdb" "$(SolutionDir)build\$(Platform)\$(Confi
     <ClCompile Include="src\Component\CircleCollider2D.cpp" />
     <ClCompile Include="src\Component\Collider2D.cpp" />
     <ClCompile Include="src\Component\Rigidbody2D.cpp" />
+    <ClCompile Include="src\OneWayPlatform.cpp" />
     <ClCompile Include="src\dllmain.cpp" />
     <ClCompile Include="src\Plugin\Module.cpp" />
     <ClCompile Include="src\pch.cpp" />

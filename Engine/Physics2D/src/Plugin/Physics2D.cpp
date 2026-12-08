@@ -20,7 +20,9 @@
 #include "Actor/IActor.h"
 #include "Actor/ActorData.h"
 #include "Core/FTCore.h"
+#include "EventSystem/EventFunctions.h"
 
+#include "Physics2D/OneWayPlatform.h"
 #include "Component/BoxCollider2D.h"
 #include "Component/CircleCollider2D.h"
 #include "Component/Rigidbody2D.h"
@@ -226,7 +228,8 @@ namespace Physics2D
 
 		b2WorldDef worldDef = b2DefaultWorldDef();
 		worldDef.gravity	= b2Vec2{ 0.0f, -9.8f * pixelsPerMeter };
-		mWorldID			= b2CreateWorld(&worldDef);
+		mWorldID = b2CreateWorld(&worldDef);
+		InstallOneWayPlatformWorldCallback(mWorldID);
 	}
 
 	/// @brief Calls Initialize on every component registered to this plugin.
@@ -272,7 +275,8 @@ namespace Physics2D
 
 		for (auto iter = mRegisteredComps->Begin(); iter != mRegisteredComps->End(); ++iter)
 		{
-			if (!(*iter)->GetOwner()->GetIsActive())
+			Common::IActor* owner = (*iter)->GetOwner();
+			if (!owner || !Core::IsActorActive(owner))
 				continue;
 			(*iter)->Update(deltaTime);
 		}
@@ -287,7 +291,8 @@ namespace Physics2D
 
 		for (auto iter = mRegisteredComps->Begin(); iter != mRegisteredComps->End(); ++iter)
 		{
-			if (!(*iter)->GetOwner()->GetIsActive())
+			Common::IActor* owner = (*iter)->GetOwner();
+			if (!owner || !Core::IsActorActive(owner))
 				continue;
 			(*iter)->LateUpdate(deltaTime);
 		}
@@ -306,7 +311,17 @@ namespace Physics2D
 	/// @brief Releases runtime services during engine shutdown.
 	void Physics2D::ShutDown()
 	{
-		b2DestroyWorld(mWorldID);
+		if (b2World_IsValid(mWorldID))
+		{
+			b2DestroyWorld(mWorldID);
+			mWorldID = b2_nullWorldId;
+		}
+		if (mRegisteredComps)
+		{
+			mRegisteredComps->Clear();
+			delete mRegisteredComps;
+			mRegisteredComps = nullptr;
+		}
 	}
 
 	/// @brief Creates the plugin.
@@ -324,6 +339,7 @@ namespace Physics2D
 	/// @brief Clears the shared instance when it refers to this plugin.
 	Physics2D::~Physics2D()
 	{
+		ShutDown();
 		if (mInstance == this)
 			mInstance = nullptr;
 	}

@@ -20,7 +20,6 @@ namespace Math
 namespace Common
 {
 	class IActor;
-	enum class ActorGroup;
 }
 
 namespace Core
@@ -33,10 +32,9 @@ namespace Core
 	// Object Spawning & Destroying
 	/// @brief Creates an actor instance and schedules it for the requested scene or group.
 	/// @param actor Actor participating in this operation.
-	/// @param actorGroup Actor group used for scene classification.
-	/// @param pos Position or zero-based insertion index.
+	/// @param pos World position for the new actor.
 	/// @return Created instantiate instance or resource.
-	CORE_API Common::IActor* Instantiate(Common::IActor* actor, Common::ActorGroup actorGroup, Math::FTVector3 pos);
+	CORE_API Common::IActor* Instantiate(Common::IActor* actor, Math::FTVector3 pos);
 	/// @brief Creates an actor instance and schedules it for the requested scene or group.
 	/// @param premadeName Registered name of the premade resource.
 	/// @return Created instantiate instance or resource.
@@ -44,4 +42,7 @@ namespace Core
 	/// @brief Provides an empty lifecycle or extension hook for this implementation.
 	/// @param actor Actor participating in this operation.
 	CORE_API void Destroy(Common::IActor* actor);
+
+	/// @brief Returns whether the actor exists and is active (implemented in EngineRuntime).
+	CORE_API bool IsActorActive(Common::IActor* actor);
 } // namespace Core

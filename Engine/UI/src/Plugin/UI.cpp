@@ -21,6 +21,7 @@
 #include "Actor/IActor.h"
 #include "Actor/ActorData.h"
 #include "Core/FTCore.h"
+#include "EventSystem/EventFunctions.h"
 #include "Manager/PluginManager.h"
 #include "Renderer/IRenderer.h"
 #include "Renderer/ICamera.h"
@@ -306,7 +307,8 @@ namespace UI
 
 		for (auto iter = mRegisteredComps->Begin(); iter != mRegisteredComps->End(); ++iter)
 		{
-			if (!*iter || !(*iter)->GetOwner() || !(*iter)->GetOwner()->GetIsActive())
+			Common::IActor* owner = *iter ? (*iter)->GetOwner() : nullptr;
+			if (!*iter || !owner || !Core::IsActorActive(owner))
 				continue;
 			(*iter)->ProcessInput(sInput);
 		}
@@ -319,7 +321,8 @@ namespace UI
 
 		for (auto iter = mRegisteredComps->Begin(); iter != mRegisteredComps->End(); ++iter)
 		{
-			if (!*iter || !(*iter)->GetOwner() || !(*iter)->GetOwner()->GetIsActive())
+			Common::IActor* owner = *iter ? (*iter)->GetOwner() : nullptr;
+			if (!*iter || !owner || !Core::IsActorActive(owner))
 				continue;
 			(*iter)->Update(deltaTime);
 		}
@@ -332,7 +335,8 @@ namespace UI
 
 		for (auto iter = mRegisteredComps->Begin(); iter != mRegisteredComps->End(); ++iter)
 		{
-			if (!*iter || !(*iter)->GetOwner() || !(*iter)->GetOwner()->GetIsActive())
+			Common::IActor* owner = *iter ? (*iter)->GetOwner() : nullptr;
+			if (!*iter || !owner || !Core::IsActorActive(owner))
 				continue;
 			(*iter)->LateUpdate(deltaTime);
 		}
@@ -347,7 +351,8 @@ namespace UI
 
 		for (auto iter = mRegisteredComps->Begin(); iter != mRegisteredComps->End(); ++iter)
 		{
-			if (!*iter || !(*iter)->GetOwner() || !(*iter)->GetOwner()->GetIsActive())
+			Common::IActor* owner = *iter ? (*iter)->GetOwner() : nullptr;
+			if (!*iter || !owner || !Core::IsActorActive(owner))
 				continue;
 			if (Core::IsComponentRenderingSuspended(*iter))
 				continue;

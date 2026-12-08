@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <stdexcept>
 #include <fstream>
+#include <vector>
 #include <Shlwapi.h>
 
 #include "ModuleHost.h"
@@ -10,10 +11,49 @@
 #include "FileSystem/DLLPath.h"
 #include "FTDS/Static/Array.h"
 #include "FTDS/Static/FTString.h"
+#include "Debugging/DebugMemAlloc.h"
 
 namespace
 {
 	ModuleHost* gModules = nullptr;
+
+#ifdef _DEBUG
+	_CrtMemState gSessionMemCheckpoint{};
+	bool		 gSessionMemCheckpointValid = false;
+	// Leak triage: set to a {nnn} id from the latest dump (0 = off). Ids shift each run; early ids often hit ModuleHost/STL init.
+	constexpr long gCrtBreakAllocId = 20092;
+#endif
+
+	/// @brief Enables CRT allocation tracking and routes leak reports to the debugger Output window.
+	void InitializeDebugMemoryLeakDetection() noexcept
+	{
+#ifdef _DEBUG
+		int crtFlags = _CrtSetDbgFlag(_CRTDBG_REPORT_FLAG);
+		crtFlags |= _CRTDBG_ALLOC_MEM_DF;
+		_CrtSetDbgFlag(crtFlags);
+
+		_CrtSetReportMode(_CRT_WARN, _CRTDBG_MODE_DEBUG);
+		_CrtSetReportMode(_CRT_ERROR, _CRTDBG_MODE_DEBUG);
+		_CrtSetReportMode(_CRT_ASSERT, _CRTDBG_MODE_DEBUG);
+
+		if (0 < gCrtBreakAllocId)
+			_CrtSetBreakAlloc(gCrtBreakAllocId);
+#endif
+	}
+
+	/// @brief Writes unfreed DBG_NEW allocations to the Output window when the process shuts down.
+	void ReportMemoryLeaksOnShutdown() noexcept
+	{
+#ifdef _DEBUG
+		// Mirror leak blocks to stderr so shell/CI smoke runs can capture sites (Output window still gets DEBUG mode).
+		_CrtSetReportMode(_CRT_WARN, _CRTDBG_MODE_DEBUG | _CRTDBG_MODE_FILE);
+		_CrtSetReportFile(_CRT_WARN, _CRTDBG_FILE_STDERR);
+		if (gSessionMemCheckpointValid)
+			_CrtMemDumpAllObjectsSince(&gSessionMemCheckpoint);
+		else
+			_CrtDumpMemoryLeaks();
+#endif
+	}
 
 	/// @brief Unloads one plugin DLL owned by the active module host.
 	/// @param name Module name required by the host's ABI validation.
@@ -75,6 +115,10 @@ namespace
 	/// @throws std::runtime_error If the operation encounters the failure condition checked by this implementation.
 	int RunSession(uint32_t frames, bool editor, bool failAfterRuntime)
 	{
+#ifdef _DEBUG
+		_CrtMemCheckpoint(&gSessionMemCheckpoint);
+		gSessionMemCheckpointValid = true;
+#endif
 		ModuleHost modules;
 		gModules = &modules;
 		struct ClearHost
@@ -93,7 +137,7 @@ namespace
 			throw std::runtime_error("Plugin reload entry point missing");
 		setReloader(&ReloadHostedPlugin);
 		using SetPathReloader = void(FT_CALL*)(Foxtrot::Status(FT_CALL*)(const char*, const wchar_t*) noexcept) noexcept;
-		auto setPathReloader	  = reinterpret_cast<SetPathReloader>(GetProcAddress(GetModuleHandleW(L"EngineRuntime.dll"), "SetPluginPathReloader"));
+		auto setPathReloader  = reinterpret_cast<SetPathReloader>(GetProcAddress(GetModuleHandleW(L"EngineRuntime.dll"), "SetPluginPathReloader"));
 		if (!setPathReloader)
 			throw std::runtime_error("Plugin path reload entry point missing");
 		setPathReloader(&ReloadHostedPluginFromFile);
@@ -106,54 +150,74 @@ namespace
 		if (!control)
 			throw std::runtime_error("Runtime control API missing");
 
-		// RAII pattern to ensure runtime is stopped before ModuleHost shuts down.
-		struct StopWorld
+		int sessionResult = 1;
 		{
-			Foxtrot::RuntimeControl* Control;
-			~StopWorld() { Control->Stop(); }
-		} stop{ control };
-
-		if (failAfterRuntime)
-			throw std::runtime_error("Injected startup failure after Runtime");
-
-		auto attach = [&](const wchar_t* file, const char* name) {
-			const Foxtrot::ModuleAPI* module = modules.Load(file, name);
-			if (control->Attach(name, module->Query(module->Instance, "LegacyPlugin")) != Foxtrot::Status::Ok)
-				throw std::runtime_error("Cannot attach plugin to runtime");
-		};
-
-		// DLL List stores the plugin id. D3D11's file and module name are FoxtrotD3D11.
-		auto resolveModule = [](const Common::FTDS::String& entry, Common::FTDS::String& fileName, Common::FTDS::String& moduleName) {
-			if (entry.Equal("D3D11") || entry.Equal("FoxtrotD3D11"))
+			// Stop while EngineRuntime.dll remains loaded; ~StopWorld must run before FinalizeServices/FreeLibrary.
+			struct StopWorld
 			{
-				fileName.Assign(Common::DLLPath::D3D11);
-				moduleName.Assign("FoxtrotD3D11");
-				return;
+				Foxtrot::RuntimeControl* Control;
+				~StopWorld()
+				{
+					if (Control && Control->Stop)
+						Control->Stop();
+				}
+			} stop{ control };
+
+			if (failAfterRuntime)
+				throw std::runtime_error("Injected startup failure after Runtime");
+
+			auto attach = [&](const wchar_t* file, const char* name) {
+				const Foxtrot::ModuleAPI* module = modules.Load(file, name);
+				if (control->Attach(name, module->Query(module->Instance, "LegacyPlugin")) != Foxtrot::Status::Ok)
+					throw std::runtime_error("Cannot attach plugin to runtime");
+			};
+
+			// DLL List stores the plugin id. D3D11's file and module name are FoxtrotD3D11.
+			auto resolveModule = [](const Common::FTDS::String& entry, Common::FTDS::String& fileName, Common::FTDS::String& moduleName) {
+				if (entry.Equal("D3D11") || entry.Equal("FoxtrotD3D11"))
+				{
+					fileName.Assign(Common::DLLPath::D3D11);
+					moduleName.Assign("FoxtrotD3D11");
+					return;
+				}
+				fileName.Assign(entry);
+				fileName.Append(".dll");
+				moduleName.Assign(entry);
+			};
+
+			Common::FTDS::Array<Common::FTDS::String>* dllList =
+				static_cast<Common::FTDS::Array<Common::FTDS::String>*>(runtime->Query(runtime->Instance, "DLLList"));
+
+			// Behaviors are registered in the project copy, not the DLL copied beside the editor.
+			for (auto iter = dllList->Begin(); iter != dllList->End(); ++iter)
+			{
+				if ((*iter).IsEmpty())
+					continue;
+
+				Common::FTDS::String fileName;
+				Common::FTDS::String moduleName;
+				resolveModule(*iter, fileName, moduleName);
+				const wchar_t* wideFile = fileName.WC_Str();
+				attach(wideFile, moduleName.C_Str());
+				delete[] wideFile;
 			}
-			fileName.Assign(entry);
-			fileName.Append(".dll");
-			moduleName.Assign(entry);
-		};
+			if (editor)
+				attach(L"Editor.dll", "Editor");
 
-		Common::FTDS::Array<Common::FTDS::String>* dllList =
-			static_cast<Common::FTDS::Array<Common::FTDS::String>*>(runtime->Query(runtime->Instance, "DLLList"));
-
-		// Behaviors are registered in the project copy, not the DLL copied beside the editor.
-		for (auto iter = dllList->Begin(); iter != dllList->End(); ++iter)
-		{
-			if ((*iter).IsEmpty())
-				continue;
-
-			Common::FTDS::String fileName;
-			Common::FTDS::String moduleName;
-			resolveModule(*iter, fileName, moduleName);
-			const wchar_t* wideFile = fileName.WC_Str();
-			attach(wideFile, moduleName.C_Str());
-			delete[] wideFile;
+			sessionResult = control->Run(frames) == Foxtrot::Status::Ok ? 0 : 1;
 		}
-		if (editor)
-			attach(L"Editor.dll", "Editor");
-		return control->Run(frames) == Foxtrot::Status::Ok ? 0 : 1;
+
+		// Release engine-owned allocations while DLLs stay mapped; dumping after FreeLibrary can AV in ucrtbased.
+		modules.FinalizeServices();
+		std::vector<HMODULE> modulesLeftLoaded;
+		modules.DetachModulesForLeakDump(modulesLeftLoaded);
+		ReportMemoryLeaksOnShutdown();
+		for (HMODULE handle : modulesLeftLoaded)
+		{
+			if (handle)
+				FreeLibrary(handle);
+		}
+		return sessionResult;
 	}
 
 	/// @brief Checks that the session's dynamically loaded engine modules have been released.
@@ -178,6 +242,8 @@ namespace
 /// @return Zero on success, or a nonzero failure status.
 int main(int argc, char** argv)
 {
+	InitializeDebugMemoryLeakDetection();
+
 	// Maximum number of engine update/render cycles that a session should execute.
 	// When 0, no frame limit; run until the application requests exit, such as when the window closes.
 	uint32_t frames			  = 0;

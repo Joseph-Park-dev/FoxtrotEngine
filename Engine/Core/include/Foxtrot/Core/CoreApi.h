@@ -20,4 +20,7 @@ FT_CORE_API void* FT_CALL FtAllocate(uint64_t bytes) noexcept;
 /// @param memory Memory block previously allocated by the core service.
 /// @pre memory must be null or a block returned by FtAllocate().
 FT_CORE_API void FT_CALL FtDeallocate(void* memory) noexcept;
+
+/// @brief Drops FileIOHelper buffered load and save state for leak reporting at session end.
+FT_CORE_API void FT_CALL FtReleaseFileIOHelperSession() noexcept;
 }

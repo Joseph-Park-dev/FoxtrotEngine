@@ -1,4 +1,5 @@
 #include "Foxtrot/Core/CoreApi.h"
+#include "FileSystem/FileIOHelper.h"
 #include <Windows.h>
 #include <cstdio>
 #include <cstdlib>
@@ -36,6 +37,12 @@ extern "C" void* FT_CALL FtAllocate(uint64_t bytes) noexcept
 /// @param memory Memory block previously allocated by the core service.
 /// @pre memory must be null or a block returned by FtAllocate().
 extern "C" void FT_CALL FtDeallocate(void* memory) noexcept { std::free(memory); }
+
+extern "C" void FT_CALL FtReleaseFileIOHelperSession() noexcept
+{
+	Common::FileIOHelper::ReleaseAllBufferedLoads();
+	Common::FileIOHelper::ReleaseSaveBuffers();
+}
 namespace
 {
 	/// @brief Initializes the services and state required before this object's runtime lifecycle begins.

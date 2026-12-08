@@ -39,7 +39,7 @@ namespace Common
 				if (this->mCapacity < mSize)
 				{
 					// Grow the array by double.
-					this->AllocateMem(this->mCapacity * 2);
+					this->ReAllocateMem(this->mCapacity * 2);
 				}
 
 				// Assign the value.
@@ -70,7 +70,7 @@ namespace Common
 
 				if (this->mCapacity < mSize)
 					// Grow the array by double.
-					this->AllocateMem(this->mCapacity * 2);
+					this->ReAllocateMem(this->mCapacity * 2);
 
 				size_t copiedCount = mSize - pos - 1;
 				if (0 < copiedCount)
@@ -95,7 +95,7 @@ namespace Common
 
 				// Pull the values one index forward.
 				if (mSize < (this->mCapacity / 2))
-					this->AllocateMem(this->mCapacity / 2);
+					this->ReAllocateMem(this->mCapacity / 2);
 
 				if (0 < mSize)
 				{
@@ -118,7 +118,7 @@ namespace Common
 				--mSize;
 
 				if (mSize < (this->mCapacity / 2))
-					this->AllocateMem(this->mCapacity / 2);
+					this->ReAllocateMem(this->mCapacity / 2);
 			}
 
 			/// @brief Searches stored entries for the supplied key or value.
@@ -198,7 +198,7 @@ namespace Common
 			/// @brief Reallocates backing storage and updates the capacity used by this container.
 			/// @param newCap New number of backing-storage slots.
 			/// @note Reallocation invalidates pointers, references, and iterators into the old storage.
-			virtual void AllocateMem(size_t newCap) override
+			virtual void ReAllocateMem(size_t newCap) override
 			{
 				if (newCap == 0)
 					return;

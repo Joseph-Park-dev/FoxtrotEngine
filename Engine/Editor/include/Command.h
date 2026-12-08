@@ -12,8 +12,6 @@
 #pragma once
 #include "FTMath.h"
 #include "FTDS/Static/FTString.h"
-#include "Actor/ActorGroup.h"
-
 namespace Math
 {
 	class FTVector2;
@@ -59,28 +57,18 @@ namespace Editor
 		int	 mNextValue;
 	};
 
-	class ActorGroupEditCommand : public Command
+	class ActorTagEditCommand : public Command
 	{
 	public:
-		/// @brief Applies the command's change to the target object.
 		void Do() override;
-		/// @brief Restores the target state saved before the command was applied.
 		void Undo() override;
-
-	public:
-		/// @brief Updates the next val used by subsequent operations.
-		/// @param nextVal Replacement next val.
-		void SetNextVal(Common::ActorGroup nextVal);
-
-	public:
-		/// @brief Initializes the previous and replacement actor group for undo/redo.
-		/// @param valRef Value edited by the UI control.
-		ActorGroupEditCommand(Common::ActorGroup& valRef);
+		void SetNextVal(int nextVal);
+		ActorTagEditCommand(int& valRef);
 
 	private:
-		Common::ActorGroup& mValue;
-		Common::ActorGroup  mPrevValue;
-		Common::ActorGroup  mNextValue;
+		int& mValue;
+		int	 mPrevValue;
+		int	 mNextValue;
 	};
 
 	class FloatEditCommand : public Command

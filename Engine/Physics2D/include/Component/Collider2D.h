@@ -74,6 +74,13 @@ namespace Physics2D
 		/// </summary>
 		PHYSICS2D_API bool RaycastHasColliderBelow(float sensorLength) const;
 
+		/// @brief World-space vertical bounds for one-way platform collision tests.
+		PHYSICS2D_API void GetWorldVerticalBoundsForOneWay(float& minY, float& maxY) const;
+
+	protected:
+		void ConfigureShapeDefFromOwner(b2ShapeDef& shapeDef) const;
+		void BindShapeToCollider(b2ShapeId shapeId);
+
 	public:
 		virtual void Initialize() override;
 		void		 Setup() override;

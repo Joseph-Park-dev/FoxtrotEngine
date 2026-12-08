@@ -16,11 +16,11 @@ namespace Editor
 	/// @param actorGroup Actor group used for scene classification.
 	/// @param pos Position or zero-based insertion index.
 	/// @return Created instantiate instance or resource.
-	EditorElement* Editor::Instantiate(Core::IActor* actor, Core::ActorGroup actorGroup, Math::FTVector3 pos)
+	EditorElement* Editor::Instantiate(Core::IActor* actor, Math::FTVector3 pos)
 	{
+		(void)pos;
 		Core::FTEvent addedEvent = {};
 		addedEvent.incident		 = Core::EVENT_TYPE::CREATE_ACTOR;
-		actor->SetActorGroup(actorGroup);
 
 		EditorScene*		   scene = EditorSceneManager::GetInstance()->GetEditorScene();
 		Editor::EditorElement* elem	 = DBG_NEW Editor::EditorElement(actor, Common::ChunkKey::ID::CLONE);

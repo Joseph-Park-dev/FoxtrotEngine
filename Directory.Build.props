@@ -1,5 +1,7 @@
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
 	<PropertyGroup>
+		<!-- Game and other outer solutions set SolutionDir to their own root; anchor Foxtrot includes here. -->
+		<SolutionDir Condition="!Exists('$(SolutionDir)Engine\Core\include')">$(MSBuildThisFileDirectory)</SolutionDir>
 		<!-- Anchor outputs to this repo. A standalone reference has no solution, so SolutionDir is the referenced project directory. -->
 		<OutDir>$(MSBuildThisFileDirectory)build\$(Platform)\$(Configuration)\</OutDir>
 		<IntDir>$(OutDir)obj\$(MSBuildProjectName)\</IntDir>

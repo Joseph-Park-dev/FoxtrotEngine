@@ -77,15 +77,8 @@ namespace Editor
 		/// @brief Returns the data used by this editor element.
 		/// @return Borrowed access to the data.
 		virtual Common::ActorData*							   GetData() override;
-		/// @brief Returns the actor group used by this editor element.
-		/// @return Current actor group.
 		virtual Common::ActorGroup							   GetActorGroup() const override;
-		/// @brief Returns the actor group ref used by this editor element.
-		/// @return Borrowed access to the actor group ref.
-		/// @note Changes through the returned reference affect this object's stored state.
 		virtual Common::ActorGroup&							   GetActorGroupRef() override;
-		/// @brief Returns the actor group ptr used by this editor element.
-		/// @return Borrowed access to the actor group ptr.
 		virtual Common::ActorGroup*							   GetActorGroupPtr() override;
 		/// @brief Returns the name used by this editor element.
 		/// @return Current name.
@@ -125,8 +118,6 @@ namespace Editor
 		/// @brief Updates the is active used by subsequent operations.
 		/// @param isActive Replacement is active.
 		virtual void SetIsActive(bool isActive) override;
-		/// @brief Updates the actor group used by subsequent operations.
-		/// @param group Replacement actor group.
 		virtual void SetActorGroup(Common::ActorGroup group) override;
 		/// @brief Updates the state used by subsequent operations.
 		/// @param state Replacement state.
@@ -175,6 +166,9 @@ namespace Editor
 		/// @brief Restores actor components through the available plugin factories.
 		/// @param ifs Input stream positioned at the expected data; reading advances its position.
 		virtual void LoadComponents(std::ifstream& ifs) override;
+		virtual const int& GetTag() const override;
+		virtual int&	   GetTagRef() override;
+		virtual bool	   CompareTag(const char* tagName) override;
 
 	public:
 		/// @brief Returns the is focused used by this editor element.
@@ -258,8 +252,7 @@ namespace Editor
 	private:
 		/// @brief Applies an edited actor name through the editor controls.
 		void UpdateActorName();
-		/// @brief Applies an edited actor group through the editor controls.
-		void UpdateActorGroup();
+		void UpdateActorTag();
 		/// @brief Applies the draw-order value entered in the editor.
 		void UpdateDrawOrder();
 

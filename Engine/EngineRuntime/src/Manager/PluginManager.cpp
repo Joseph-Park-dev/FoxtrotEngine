@@ -1,9 +1,11 @@
 #include "Manager/PluginManager.h"
 
+#include <atomic>
 #include <Windows.h>
 #include <algorithm>
 
 #include "Actor/IActor.h"
+#include "FileSystem/IChunkLoader.h"
 #include "Component/IComponent.h"
 #include "FileSystem/FileIOHelper.h"
 #include "FTDS/Dynamic/DynamicArray.h"
@@ -32,10 +34,26 @@ namespace
 	Core::PluginReloader	 gPluginReloader	 = nullptr;
 	Core::PluginPathReloader gPluginPathReloader = nullptr;
 	Core::PluginReloader	 gPluginUnloader	 = nullptr;
+	std::atomic<int>		 gPluginModuleReloadDepth{0};
+
+	struct PluginModuleReloadScope
+	{
+		PluginModuleReloadScope() { ++gPluginModuleReloadDepth; }
+		~PluginModuleReloadScope() { --gPluginModuleReloadDepth; }
+	};
+
+	bool ShouldSkipPluginFrameDispatch()
+	{
+		return Core::IsChunkLoadInProgress() || Core::IsPluginModuleReloadInProgress();
+	}
 } // namespace
 
 namespace Core
 {
+	struct ReloadedComponentSave;
+	std::list<ReloadedComponentSave>& ReloadedComponentSaves();
+	Common::FTDS::DynamicArray<const void*>& SuspendedComponentRendering();
+
 	Common::FTDS::HashMap<Common::FTDS::String, Common::IPlugin*>* GetAvailablePlugins()
 	{
 		return PluginManager::GetInstance()->GetPlugins();
@@ -64,10 +82,24 @@ namespace Core
 	{
 		if (mPlugins)
 		{
-			Safe_Delete_Map(mPlugins);
+			mPlugins->Clear();
+			delete mPlugins;
 			mPlugins = nullptr;
 		}
 		mOrder.clear();
+		ReloadedComponentSaves().clear();
+		SuspendedComponentRendering().Clear();
+	}
+
+	void PluginManager::TearDownRegistry() noexcept
+	{
+		try
+		{
+			Destroy();
+		}
+		catch (...)
+		{
+		}
 	}
 
 	/// @brief Associates the supplied implementation with the owning host or registry.
@@ -145,7 +177,7 @@ namespace Core
 	/// @brief Dispatches input for the current frame to the relevant engine objects.
 	void PluginManager::ProcessInput()
 	{
-		if (!mPlugins)
+		if (!mPlugins || ShouldSkipPluginFrameDispatch())
 			return;
 		ForEachPlugin(mOrder, [](Common::IPlugin* plugin) { plugin->ProcessInput(); });
 	}
@@ -154,7 +186,7 @@ namespace Core
 	/// @param deltaTime Elapsed frame time in seconds.
 	void PluginManager::Update(float deltaTime)
 	{
-		if (!mPlugins)
+		if (!mPlugins || ShouldSkipPluginFrameDispatch())
 			return;
 		ForEachPlugin(mOrder, [deltaTime](Common::IPlugin* plugin) { plugin->Update(deltaTime); });
 	}
@@ -163,7 +195,7 @@ namespace Core
 	/// @param deltaTime Elapsed frame time in seconds.
 	void PluginManager::LateUpdate(float deltaTime)
 	{
-		if (!mPlugins)
+		if (!mPlugins || ShouldSkipPluginFrameDispatch())
 			return;
 		ForEachPlugin(mOrder, [deltaTime](Common::IPlugin* plugin) { plugin->LateUpdate(deltaTime); });
 	}
@@ -194,12 +226,18 @@ namespace Core
 		gPluginPathReloader = reloader;
 	}
 
+	bool IsPluginModuleReloadInProgress()
+	{
+		return gPluginModuleReloadDepth.load(std::memory_order_acquire) > 0;
+	}
+
 	extern "C" Foxtrot::Status FT_CALL ReloadPluginModule(const char* moduleName) noexcept
 	{
 		if (!moduleName)
 			return Foxtrot::Status::InvalidArgument;
 		if (!gPluginReloader)
 			return Foxtrot::Status::Failed;
+		PluginModuleReloadScope scope;
 		return gPluginReloader(moduleName);
 	}
 
@@ -209,6 +247,7 @@ namespace Core
 			return Foxtrot::Status::InvalidArgument;
 		if (!gPluginPathReloader)
 			return Foxtrot::Status::Failed;
+		PluginModuleReloadScope scope;
 		return gPluginPathReloader(moduleName, filePath);
 	}
 
@@ -223,6 +262,7 @@ namespace Core
 			return Foxtrot::Status::InvalidArgument;
 		if (!gPluginUnloader)
 			return Foxtrot::Status::Failed;
+		PluginModuleReloadScope scope;
 		return gPluginUnloader(moduleName);
 	}
 

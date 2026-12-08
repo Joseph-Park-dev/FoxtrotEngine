@@ -11,7 +11,6 @@
 #include "FTMath.h"
 #include "TemplateFunctions.h"
 #include "Actor/Actor.h"
-#include "Actor/ActorGroup.h"
 
 namespace Editor
 {
@@ -241,30 +240,23 @@ namespace Editor
 		mNextValue = nextVal;
 	}
 
-	/// @brief Applies the command's change to the target object.
-	void ActorGroupEditCommand::Do()
+	void ActorTagEditCommand::Do()
 	{
 		mValue = mNextValue;
 	}
 
-	/// @brief Restores the target state saved before the command was applied.
-	void ActorGroupEditCommand::Undo()
+	void ActorTagEditCommand::Undo()
 	{
 		mValue = mPrevValue;
 	}
 
-	/// @brief Updates the next val used by subsequent operations.
-	/// @param nextVal Replacement next val.
-	void ActorGroupEditCommand::SetNextVal(Common::ActorGroup nextVal)
+	void ActorTagEditCommand::SetNextVal(int nextVal)
 	{
 		mNextValue = nextVal;
 	}
 
-	/// @brief Initializes the previous and replacement actor group for undo/redo.
-	/// @param valRef Value edited by the UI control.
-	/// @note Initializes the :ActorGroupEditCommand base or delegates to its constructor.
-	ActorGroupEditCommand::ActorGroupEditCommand(Common::ActorGroup& valRef)
-		: mPrevValue(valRef), mValue(valRef), mNextValue(Common::ActorGroup::NOT_ASSIGNED)
+	ActorTagEditCommand::ActorTagEditCommand(int& valRef)
+		: mPrevValue(valRef), mValue(valRef), mNextValue(-1)
 	{
 	}
 

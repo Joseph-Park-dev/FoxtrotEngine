@@ -21,6 +21,7 @@
 #include <ImGuiFileDialog/ImGuiFileDialog.h>
 #include <d3d11.h>
 
+#include "Actor/ActorData.h"
 #include "EditorElement.h"
 #include "ComponentRegistry.h"
 #include "CommandHistory.h"
@@ -47,8 +48,60 @@
 #include "Renderer/ViewportRenderer.h"
 #include "Core/FTCore.h"
 #include "Manager/PluginManager.h"
+#include "Manager/TagManager.h"
 #include "FTDS/Static/HashMap.h"
 #include "Plugin/IEditorResourceService.h"
+#include "Actor/IActor.h"
+
+namespace
+{
+	void RemapEditorActorTagsOnRemove(int removedIndex)
+	{
+		Editor::EditorScene* scene = Editor::EditorSceneManager::GetInstance()->GetEditorScene();
+		if (!scene || !scene->Actors())
+			return;
+
+		scene->Actors()->IterateArray([&](Common::IActor* actor) {
+			if (!actor)
+				return;
+			int& tag = actor->GetTagRef();
+			if (tag == removedIndex)
+				tag = 0;
+			else if (removedIndex < tag)
+				--tag;
+			if (Common::ActorData* data = actor->GetData())
+				data->SyncActorGroupFromTag();
+		});
+	}
+
+	void RemapEditorActorTagsOnSwap(int indexA, int indexB)
+	{
+		Editor::EditorScene* scene = Editor::EditorSceneManager::GetInstance()->GetEditorScene();
+		if (!scene || !scene->Actors())
+			return;
+
+		scene->Actors()->IterateArray([&](Common::IActor* actor) {
+			if (!actor)
+				return;
+			int& tag = actor->GetTagRef();
+			if (tag == indexA)
+				tag = indexB;
+			else if (tag == indexB)
+				tag = indexA;
+			if (Common::ActorData* data = actor->GetData())
+				data->SyncActorGroupFromTag();
+		});
+	}
+
+	void RegisterTagManagerEditorCallbacks()
+	{
+		static bool registered = false;
+		if (registered)
+			return;
+		registered = true;
+		Core::TagManager::SetEditorActorRemapCallbacks(RemapEditorActorTagsOnRemove, RemapEditorActorTagsOnSwap);
+	}
+} // namespace
 
 namespace Editor
 {
@@ -58,6 +111,7 @@ namespace Editor
 	/// @param renderer Renderer providing the graphics device and current render state.
 	void EditorLayer::Initialize(Core::IRenderer* renderer)
 	{
+		RegisterTagManagerEditorCallbacks();
 		LoadEditorConfig();
 
 		mGetProjPathFunc	 = Core::GetFunc<GET_PROJ_PATH_FUNC>(Common::DLLPath::CORE_EDITOR, ProcName::GetProjectPath);
@@ -443,9 +497,10 @@ namespace Editor
 	/// @brief Builds editor controls for engine manager state.
 	void EditorLayer::DisplayManagersMenu()
 	{
-		const size_t maxMenuEle			= 4;
-		const char*	 menu[maxMenuEle]	= { "Animation Manager", "Sound Manager", "Font Manager", "Collision Manager" };
-		static bool	 opened[maxMenuEle] = { false, false, false, false };
+		const size_t maxMenuEle			= 5;
+		const char*	 menu[maxMenuEle]	= {
+			"Animation Manager", "Sound Manager", "Font Manager", "Collision Manager", "Tag Manager" };
+		static bool	 opened[maxMenuEle] = { false, false, false, false, false };
 
 		if (ImGui::Button("Managers"))
 			ImGui::OpenPopup("ManagerPopUp");
@@ -466,6 +521,8 @@ namespace Editor
 		//	FontManager::GetInstance()->UpdateUI(&opened[2]);
 		// if (opened[3])
 		//	CollisionManager::GetInstance()->UpdateUI(&opened[3]);
+		if (opened[4])
+			Core::TagManager::GetInstance()->UpdateUI(&opened[4]);
 	}
 
 	/// @brief Draws the scene actor hierarchy and processes selection changes.
@@ -657,8 +714,7 @@ namespace Editor
 				if (mDeleteKeyPressed)
 				{
 					// Delete game object, and erase the pointed from std::vector
-					ActorGroup group	= mFocusedEditorElement->GetActorGroup();
-					int		   actorPos = scene->Actors()->Find(mFocusedEditorElement);
+					int actorPos = scene->Actors()->Find(mFocusedEditorElement);
 					scene->Actors()->Erase(actorPos);
 
 					delete mFocusedEditorElement;
@@ -931,6 +987,16 @@ namespace Editor
 			if (!matches && attempted != key)
 			{
 				attempted = key;
+				if (auto* plugins = Core::GetAvailablePlugins())
+				{
+					for (auto it = plugins->Begin(); it != plugins->End(); ++it)
+					{
+						if (!*it || !(*it)->Value() || !(*it)->Key().Equal("Game"))
+							continue;
+						(*it)->Value()->ClearRegisteredComponents();
+						break;
+					}
+				}
 				SuspendComponentRenderingForModule("Game");
 				ReloadPluginModuleFromFile("Game", projectDll.wstring().c_str());
 			}
@@ -1106,6 +1172,7 @@ namespace Editor
 
 		Common::FileIOHelper::BeginDataPackLoad(ifs, ConfigKey::GUI);
 		Common::FileIOHelper::LoadFloat(ifs, io.FontGlobalScale);
+		Common::FileIOHelper::EndBufferedLoad(ifs);
 	}
 
 	/// @brief Submits this object's graphics work for the current frame.
@@ -1119,6 +1186,8 @@ namespace Editor
 	void EditorLayer::ShutDown()
 	{
 		ReleaseEditorPlugins();
+		Common::FileIOHelper::ReleaseAllBufferedLoads();
+		Common::FileIOHelper::ReleaseSaveBuffers();
 		if (!ImGui::GetCurrentContext())
 			return;
 

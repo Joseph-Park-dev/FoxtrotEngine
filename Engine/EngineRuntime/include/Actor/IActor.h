@@ -83,15 +83,12 @@ namespace Common
 		/// @brief Returns the data used by this iactor.
 		/// @return Borrowed access to the data.
 		virtual Common::ActorData* GetData() = 0;
-		/// @brief Returns the actor group used by this iactor.
-		/// @return Current actor group.
+		/// @brief Returns the legacy actor group used by this iactor.
 		virtual Common::ActorGroup GetActorGroup() const = 0;
-		/// @brief Returns the actor group ref used by this iactor.
-		/// @return Borrowed access to the actor group ref.
+		/// @brief Returns the legacy actor group ref used by this iactor.
 		/// @note Changes through the returned reference affect this object's stored state.
 		virtual Common::ActorGroup& GetActorGroupRef() = 0;
-		/// @brief Returns the actor group ptr used by this iactor.
-		/// @return Borrowed access to the actor group ptr.
+		/// @brief Returns the legacy actor group ptr used by this iactor.
 		virtual Common::ActorGroup* GetActorGroupPtr() = 0;
 		/// @brief Returns the name used by this iactor.
 		/// @return Current name.
@@ -131,8 +128,7 @@ namespace Common
 		/// @brief Updates the is active used by subsequent operations.
 		/// @param isActive Replacement is active.
 		virtual void SetIsActive(bool isActive) = 0;
-		/// @brief Updates the actor group used by subsequent operations.
-		/// @param group Replacement actor group.
+		/// @brief Updates the legacy actor group used by subsequent operations.
 		virtual void SetActorGroup(Common::ActorGroup group) = 0;
 		/// @brief Updates the state used by subsequent operations.
 		/// @param state Replacement state.
@@ -182,6 +178,13 @@ namespace Common
 		/// @param ifs Input stream positioned at the expected data; reading advances its position.
 		virtual void LoadComponents(std::ifstream& ifs) = 0;
 
+		/// @brief Returns the tag index assigned to this actor.
+		virtual const int& GetTag() const = 0;
+		/// @brief Returns the mutable tag index for this actor.
+		virtual int& GetTagRef() = 0;
+		/// @brief Tests whether this actor's tag matches the named tag.
+		virtual bool CompareTag(const char* tagName) = 0;
+
 	public:
 		/// @brief Completes destruction through the object's inheritance hierarchy.
 		virtual ~IActor() = default;
@@ -194,6 +197,8 @@ namespace Common
 		constexpr const char* STATE		 = "State";
 		constexpr const char* PARENT	 = "Parent";
 		constexpr const char* CHILD		 = "Child List";
+		constexpr const char* TAG				 = "Tag";
+		constexpr const char* ACTOR_GROUP_LEGACY = "Actor Group";
 
 		namespace ID
 		{

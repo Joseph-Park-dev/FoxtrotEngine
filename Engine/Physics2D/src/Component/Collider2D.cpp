@@ -63,6 +63,34 @@ namespace Physics2D
 		mOffset = offsetPos;
 	}
 
+	void Collider2D::GetWorldVerticalBoundsForOneWay(float& minY, float& maxY) const
+	{
+		GetWorldVerticalBounds(minY, maxY);
+	}
+
+	void Collider2D::ConfigureShapeDefFromOwner(b2ShapeDef& shapeDef) const
+	{
+		if (!GetOwner())
+			return;
+
+		const int tag = GetOwner()->GetTag();
+		shapeDef.filter.categoryBits =
+			(0 <= tag && tag < 64) ? (1ULL << static_cast<unsigned>(tag)) : 1ULL;
+
+		Rigidbody2D* rb = GetOwner()->GetComponent<Rigidbody2D>();
+		const bool	 dynamicBody =
+			rb && b2Body_IsValid(rb->GetBodyID()) && b2Body_GetType(rb->GetBodyID()) == b2_dynamicBody;
+		if (GetOwner()->CompareTag("Platform") || dynamicBody)
+			shapeDef.enablePreSolveEvents = true;
+	}
+
+	void Collider2D::BindShapeToCollider(b2ShapeId shapeId)
+	{
+		if (!b2Shape_IsValid(shapeId))
+			return;
+		b2Shape_SetUserData(shapeId, this);
+	}
+
 	void Collider2D::GetWorldVerticalBounds(float& minY, float& maxY) const
 	{
 		if (b2Shape_IsValid(mShapeID))
@@ -214,10 +242,10 @@ namespace Physics2D
 
 	void Collider2D::LoadProperties(std::ifstream& ifs)
 	{
-		Common::FileIOHelper::LoadVector2(ifs, mOffset);
 #ifdef FOXTROT_EDITOR
-		Common::FileIOHelper::LoadBool(ifs, mShowDebugShape);
+		Common::FileIOHelper::LoadBool(ifs, ChunkKey::Collider2D::SHOW_DEBUG_SHAPE, mShowDebugShape);
 #endif
+		Common::FileIOHelper::LoadVector2(ifs, ChunkKey::Collider2D::OFFSET, mOffset);
 	}
 
 #ifdef FOXTROT_EDITOR

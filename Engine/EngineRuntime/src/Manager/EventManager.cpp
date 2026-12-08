@@ -13,7 +13,6 @@
 #include "Actor/Actor.h"
 #include "Actor/IActor.h"
 #include "Actor/ActorData.h"
-#include "Actor/ActorGroup.h"
 #include "Scene/Scene.h"
 #include "ResourceSystem/FTPremade.h"
 #include "FTDS/Dynamic/DynamicArray.h"
@@ -114,5 +113,7 @@ namespace Core
 	/// @brief Completes destruction through the object's inheritance hierarchy.
 	EventManager::~EventManager()
 	{
+		delete mEvent;
+		mEvent = nullptr;
 	}
 } // namespace Core

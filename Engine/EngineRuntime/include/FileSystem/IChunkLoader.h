@@ -8,6 +8,7 @@
 #pragma once
 #include <iosfwd>
 
+#include "Plugin/CoreExports.h"
 #include "FTDS/Static/HashMap.h"
 #include "FTDS/Static/FTString.h"
 
@@ -95,5 +96,15 @@ namespace Core
 
 		// Actor Related
 		constexpr const char* ACTOR_COUNT = "Actor Count";
+		constexpr const char* TAG_REGISTRY  = "Tag Registry";
 	} // namespace ChunkKey
+
+	/// @brief True while any chunk loader (runtime or editor) holds its load lock.
+	CORE_API bool IsChunkLoadInProgress();
+
+	/// @brief Called from IChunkLoader::Lock implementations.
+	CORE_API void NotifyChunkLoadLocked();
+
+	/// @brief Called from IChunkLoader::Unlock implementations.
+	CORE_API void NotifyChunkLoadUnlocked();
 } // namespace Core

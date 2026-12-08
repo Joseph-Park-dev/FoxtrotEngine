@@ -27,6 +27,12 @@ FoxtrotEngine is a Windows-only, DirectX 11, component-based 2D game engine (C++
 - **Headers:** `#pragma once`, GPL v3 copyright block, `/// <summary>` docs
 - **Style:** Allman braces, tabs (4-wide), left pointer alignment (`int* ptr`) — follow `.clang-format`
 
+## `const` and `const_cast`
+
+- Non-const pointer members (e.g. `FTDS::HashMap<K,V>* mMap`) stay usable from `const` methods: the member is `T* const`, not `const T*`. Call `mMap->GetSize()`, `At`, `IterateAllNodes` without `const_cast`.
+- Do **not** add `const_cast` on those members “because the method is `const`” or because `HashMap` lacks `const` overloads—that is not required for `T*`.
+- Use `const_cast` only when you hold a genuinely const object and must call a legacy non-`const` API; prefer adding `const` query overloads on `FTDS` containers instead (`TagManager` is the reference).
+
 ## Memory & Ownership
 
 - Use `DBG_NEW` for allocations; raw `new`/`delete`, no smart pointers

@@ -2,9 +2,9 @@
 #include "Plugin/CoreExports.h"
 #include "FTDS/Static/FTString.h"
 #include "FileSystem/NullKeys.h"
-#include "Actor/ActorGroup.h"
 #include "Component/IComponent.h"
 #include "Actor/Transform.h"
+#include "Actor/ActorGroup.h"
 #include "Actor/IActor.h"
 #include "FileSystem/ChunkLoader.h"
 
@@ -19,6 +19,7 @@ namespace Common
 	namespace DefaultVal
 	{
 		constexpr int DRAW_ORDER = 0;
+		constexpr int TAG		 = 0;
 	}
 
 	class IActor;
@@ -28,14 +29,15 @@ namespace Common
 		Common::IActor*								 Owner		= nullptr;
 		Common::FTDS::String						 Name		= {};
 		int											 ID			= Common::ChunkKey::NullVal::INVALID_IDX;
-		Common::ActorGroup							 ActorGroup = Common::ActorGroup::DEFAULT;
 		Common::ActorState							 State		= ActorState::ALIVE;
 		bool										 IsActive	= true;
+		Common::ActorGroup							 ActorGroup = Common::ActorGroup::DEFAULT;
 		Core::Transform*							 Transform	= nullptr;
 		Common::FTDS::DynamicArray<IComponent*>*	 Components = nullptr;
 		Common::IActor*								 Parent		= nullptr;
 		Common::FTDS::DynamicArray<Common::IActor*>* Children	= nullptr;
 		int											 DrawOrder	= Common::DefaultVal::DRAW_ORDER;
+		int											 Tag		= Common::DefaultVal::TAG;
 
 		/// @brief Releases the resources managed by this instance during destruction.
 		CORE_API ~ActorData()
@@ -55,6 +57,7 @@ namespace Common
 				}
 			}
 			delete Components;
+			Components = nullptr;
 
 			for (size_t i = 0; i < Children->Size(); ++i)
 			{
@@ -72,7 +75,7 @@ namespace Common
 		template <typename COMP>
 		COMP* AddComponent()
 		{
-			COMP* comp = new COMP(Owner);
+			COMP* comp = DBG_NEW COMP(Owner);
 			// int	   updateOrder = comp->GetUpdateOrder();
 			auto   iter	   = Components->Begin();
 			size_t iterPos = 0;
@@ -136,16 +139,6 @@ namespace Common
 		/// @param actor Actor participating in this operation.
 		CORE_API void RefChildObjectFrom(Common::IActor* actor);
 
-		/// @brief Returns the actor group used by this actor data.
-		/// @return Current actor group.
-		CORE_API Common::ActorGroup GetActorGroup() const;
-		/// @brief Returns the actor group ref used by this actor data.
-		/// @return Borrowed access to the actor group ref.
-		/// @note Changes through the returned reference affect this object's stored state.
-		CORE_API Common::ActorGroup& GetActorGroupRef();
-		/// @brief Returns the actor group ptr used by this actor data.
-		/// @return Borrowed access to the actor group ptr.
-		CORE_API Common::ActorGroup* GetActorGroupPtr();
 		/// @brief Returns the name used by this actor data.
 		/// @return Current name.
 		CORE_API Common::FTDS::String GetName();
@@ -177,6 +170,14 @@ namespace Common
 		/// @brief Returns the draw order used by this actor data.
 		/// @return Current draw order.
 		CORE_API const int GetDrawOrder() const;
+		/// @brief Returns the legacy actor group used by this actor data.
+		CORE_API Common::ActorGroup GetActorGroup() const;
+		/// @brief Returns the legacy actor group ref used by this actor data.
+		CORE_API Common::ActorGroup& GetActorGroupRef();
+		/// @brief Returns the legacy actor group ptr used by this actor data.
+		CORE_API Common::ActorGroup* GetActorGroupPtr();
+		/// @brief Updates the legacy cache from the current tag index.
+		CORE_API void SyncActorGroupFromTag();
 
 		/// @brief Updates the name used by subsequent operations.
 		/// @param name Replacement name.
@@ -184,8 +185,7 @@ namespace Common
 		/// @brief Updates the is active used by subsequent operations.
 		/// @param isActive Replacement is active.
 		CORE_API void SetIsActive(bool isActive);
-		/// @brief Updates the actor group used by subsequent operations.
-		/// @param group Replacement actor group.
+		/// @brief Updates the legacy actor group and matching tag index.
 		CORE_API void SetActorGroup(Common::ActorGroup group);
 		/// @brief Updates the state used by subsequent operations.
 		/// @param state Replacement state.

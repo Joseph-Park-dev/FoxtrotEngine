@@ -28,7 +28,7 @@
 #include "ComponentRegistry.h"
 #include "FileSystem/ChunkLoader.h"
 #include "Actor/Transform.h"
-#include "Actor/ActorGroup.h"
+#include "Manager/TagManager.h"
 #include "Actor/IActor.h"
 #include "Actor/ActorData.h"
 #include "Component/IComponent.h"
@@ -49,7 +49,7 @@ namespace Editor
 				{
 					UpdateActorName();
 					UpdateDrawOrder();
-					UpdateActorGroup();
+					UpdateActorTag();
 					CommandHistory::GetInstance()->UpdateBoolValue("Is Active", GetIsActiveRef());
 					UpdateTransformUI();
 
@@ -122,7 +122,6 @@ namespace Editor
 		mData->Owner = this;
 		mData->Name		  = "New Empty Actor";
 		mData->ID		  = id;
-		mData->ActorGroup = Core::ActorGroup::DEFAULT;
 		mData->State	  = Core::ActorState::ALIVE;
 		mData->IsActive	  = true;
 		mData->Transform  = DBG_NEW	 Core::Transform(this);
@@ -130,6 +129,7 @@ namespace Editor
 		mData->Parent	  = nullptr;
 		mData->Children	  = DBG_NEW Common::FTDS::DynamicArray<Core::IActor*>;
 		mData->DrawOrder  = 0;
+		mData->Tag		  = Common::DefaultVal::TAG;
 
 		SwitchTransformToEditor();
 		mOwner = EditorSceneManager::GetInstance()->GetEditorScene();
@@ -144,7 +144,6 @@ namespace Editor
 		mData->Owner = this;
 		mData->Name = "New Copied Actor";
 		mData->ID	= id;
-		SetActorGroup(actor->GetActorGroup());
 		mData->State	  = Core::ActorState::ALIVE;
 		mData->IsActive	  = true;
 		mData->Transform  = DBG_NEW	 Core::Transform(this);
@@ -152,6 +151,7 @@ namespace Editor
 		SetParent(actor->GetParent());
 		mData->Children	 = DBG_NEW Common::FTDS::DynamicArray<Core::IActor*>;
 		mData->DrawOrder = actor->GetData()->DrawOrder;
+		mData->Tag		 = actor->GetTag();
 
 		mData->Name.Assign(actor->GetNameRef());
 
@@ -172,7 +172,6 @@ namespace Editor
 		mData->Owner = this;
 		mData->Name = "New Copied Actor";
 		mData->ID	= id;
-		SetActorGroup(actor->GetActorGroup());
 		mData->State	  = Core::ActorState::ALIVE;
 		mData->IsActive	  = true;
 		mData->Transform  = DBG_NEW	 Core::Transform(this);
@@ -181,6 +180,7 @@ namespace Editor
 		// Keep the load placeholder. ChunkLoader replaces it with the live parent.
 		mData->Parent	 = actor->GetParent();
 		mData->DrawOrder = actor->GetData()->DrawOrder;
+		mData->Tag		 = actor->GetTag();
 
 		mData->Name.Assign(actor->GetNameRef());
 
@@ -248,19 +248,19 @@ namespace Editor
 		return mData;
 	}
 
-	Core::ActorGroup EditorElement::GetActorGroup() const
+	Common::ActorGroup EditorElement::GetActorGroup() const
 	{
-		return mData->ActorGroup;
+		return mData->GetActorGroup();
 	}
 
-	Core::ActorGroup& EditorElement::GetActorGroupRef()
+	Common::ActorGroup& EditorElement::GetActorGroupRef()
 	{
-		return mData->ActorGroup;
+		return mData->GetActorGroupRef();
 	}
 
-	Core::ActorGroup* EditorElement::GetActorGroupPtr()
+	Common::ActorGroup* EditorElement::GetActorGroupPtr()
 	{
-		return &mData->ActorGroup;
+		return mData->GetActorGroupPtr();
 	}
 
 	Common::FTDS::String EditorElement::GetName()
@@ -323,9 +323,9 @@ namespace Editor
 		mData->IsActive = isActive;
 	}
 
-	void EditorElement::SetActorGroup(Core::ActorGroup group)
+	void EditorElement::SetActorGroup(Common::ActorGroup group)
 	{
-		mData->ActorGroup = group;
+		mData->SetActorGroup(group);
 	}
 
 	void EditorElement::SetState(Core::ActorState state)
@@ -386,21 +386,28 @@ namespace Editor
 		CommandHistory::GetInstance()->UpdateStringValue("Actor Name", GetNameRef());
 	}
 
-	void EditorElement::UpdateActorGroup()
+	void EditorElement::UpdateActorTag()
 	{
-		const char* comboPreview = Core::ActorGroupUtil::GetActorGroupStr(GetActorGroup());
-		if (ImGui::BeginCombo("Actor Group", comboPreview))
-		{
-			for (size_t n = 0; n <= Core::ActorGroupUtil::GetCount() - 1; ++n)
-			{
-				if (ImGui::Selectable(Core::ActorGroupUtil::GetActorGroupStr(n)))
-				{
-					int							   grpIdx  = static_cast<int>(++n);
-					Editor::ActorGroupEditCommand* command = DBG_NEW Editor::ActorGroupEditCommand(GetActorGroupRef());
-					command->SetNextVal(static_cast<Core::ActorGroup>(grpIdx));
-					// CommandHistory::GetInstance()->AddCommand(command);
+		Core::TagManager* tags = Core::TagManager::GetInstance();
+		const char*		  preview =
+			tags->GetTagName(GetTag()) ? tags->GetTagName(GetTag()) : "Default";
 
-					SetActorGroup((Core::ActorGroup)grpIdx);
+		if (ImGui::BeginCombo("Tag", preview))
+		{
+			const size_t count = tags->GetTagCount();
+			for (size_t n = 0; n < count; ++n)
+			{
+				const char* label = tags->GetTagName(static_cast<int>(n));
+				if (!label)
+					continue;
+
+				const bool selected = static_cast<int>(n) == GetTag();
+				if (ImGui::Selectable(label, selected))
+				{
+					Editor::ActorTagEditCommand* command = DBG_NEW Editor::ActorTagEditCommand(GetTagRef());
+					command->SetNextVal(static_cast<int>(n));
+					GetTagRef() = static_cast<int>(n);
+					mData->SyncActorGroupFromTag();
 				}
 			}
 			ImGui::EndCombo();
@@ -576,4 +583,19 @@ void EditorElement::SaveProperties(std::ofstream& out) { mData->SaveProperties(o
 void EditorElement::SaveComponents(std::ofstream& out) { mData->SaveComponents(out); }
 void EditorElement::LoadProperties(std::ifstream& in) { mData->LoadProperties(in); }
 void EditorElement::LoadComponents(std::ifstream& in) { mData->LoadComponents(in); }
+
+const int& EditorElement::GetTag() const
+{
+	return mData->Tag;
+}
+
+int& EditorElement::GetTagRef()
+{
+	return mData->Tag;
+}
+
+bool EditorElement::CompareTag(const char* tagName)
+{
+	return Core::TagManager::GetInstance()->CompareTag(mData->Tag, tagName);
+}
 }

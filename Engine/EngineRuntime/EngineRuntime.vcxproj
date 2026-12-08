@@ -73,6 +73,7 @@
     <ClCompile Include="src\Manager\EventManager.cpp" />
     <ClCompile Include="src\Manager\ResourceManager.cpp" />
     <ClCompile Include="src\Manager\SceneManager.cpp" />
+    <ClCompile Include="src\Manager\TagManager.cpp" />
     <ClCompile Include="src\Plugin\FTCore.cpp" />
     <ClCompile Include="src\ResourceSystem\FTPremade.cpp" />
     <ClCompile Include="src\Scene\Scene.cpp" />
@@ -83,8 +84,8 @@
     <ClCompile Include="src\Component\Data\ComponentData.cpp" />
     <ClCompile Include="src\Behavior\FTBehavior.cpp" />
     <ClInclude Include="include\Actor\Actor.h" />
-    <ClInclude Include="include\Actor\ActorData.h" />
     <ClInclude Include="include\Actor\ActorGroup.h" />
+    <ClInclude Include="include\Actor\ActorData.h" />
     <ClInclude Include="include\Actor\IActor.h" />
     <ClInclude Include="include\Actor\Steering.h" />
     <ClInclude Include="include\Actor\Transform.h" />
@@ -115,6 +116,7 @@
     <ClInclude Include="include\Manager\ResourceManager.h" />
     <ClInclude Include="include\Manager\ResourceManagerBase.h" />
     <ClInclude Include="include\Manager\SceneManager.h" />
+    <ClInclude Include="include\Manager\TagManager.h" />
     <ClInclude Include="include\Manager\Timer.h" />
     <ClInclude Include="include\Plugin\CoreExports.h" />
     <ClInclude Include="include\Plugin\framework.h" />

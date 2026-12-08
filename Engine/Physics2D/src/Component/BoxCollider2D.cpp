@@ -57,11 +57,12 @@ namespace Physics2D
 
 		if (mRigidbody && b2Body_IsValid(mRigidbody->GetBodyID()) && GetOwner()->GetTransform())
 		{
-			b2ShapeDef polygonShapeDef			= b2DefaultShapeDef();
-			polygonShapeDef.filter.categoryBits = static_cast<uint64_t>(GetOwner()->GetActorGroup());
+			b2ShapeDef polygonShapeDef = b2DefaultShapeDef();
+			ConfigureShapeDefFromOwner(polygonShapeDef);
 
 			b2Polygon polygon = MakePolygon();
 			GetShapeID()	  = b2CreatePolygonShape(mRigidbody->GetBodyID(), &polygonShapeDef, &polygon);
+			BindShapeToCollider(GetShapeID());
 		}
 		Collider2D::Initialize();
 	}
@@ -114,8 +115,8 @@ namespace Physics2D
 
 	void BoxCollider2D::LoadProperties(std::ifstream& ifs)
 	{
-		Common::FileIOHelper::LoadVector2(ifs, mScale);
 		Collider2D::LoadProperties(ifs);
+		Common::FileIOHelper::LoadVector2(ifs, ChunkKey::BoxCollider2D::COLLIDER_SCALE, mScale);
 	}
 
 	bool BoxCollider2D::RigidBodyExists()

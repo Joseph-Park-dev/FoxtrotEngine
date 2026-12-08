@@ -45,6 +45,8 @@ namespace Core
 
 		/// @brief Releases runtime services and resources during engine shutdown.
 		void ShutDown();
+		/// @brief Destroys the singleton without recreating it through GetInstance().
+		static void TearDownRegistry() noexcept;
         /// @brief Associates the supplied implementation with the owning host or registry.
         /// @param name Name used to identify the requested object or interface.
         /// @param plugin Plugin supplying component or lifecycle services.
@@ -111,6 +113,9 @@ namespace Core
 	/// @param moduleName Module name passed to the host when the DLL was loaded.
 	/// @return Ok when the module was unloaded, InvalidArgument when the host does not own it, Busy when it must stay loaded, or Failed.
 	extern "C" CORE_API Foxtrot::Status FT_CALL UnloadPluginModule(const char* moduleName) noexcept;
+
+	/// @brief True while a hosted plugin module is being unloaded or reloaded.
+	CORE_API bool IsPluginModuleReloadInProgress();
 
 	/// @brief Stops later draw calls for a component whose module is about to be unmapped.
 	/// @param component Component pointer. Draw checks compare the pointer and do not call it.

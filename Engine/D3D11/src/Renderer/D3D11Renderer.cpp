@@ -100,6 +100,8 @@ namespace D3D11
 	D3D11Renderer::~D3D11Renderer()
 	{
 		Reset();
+		mContext.Reset();
+		mDevice.Reset();
 		delete mViewport;
 	}
 

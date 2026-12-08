@@ -19,10 +19,33 @@
 #include "FTDS/Static/HashMap.h"
 #include "Actor/Actor.h"
 #include "Manager/PluginManager.h"
+#include "Manager/TagManager.h"
+#include "Manager/PluginManager.h"
 #include "FTDS/Static/FTString.h"
 
 namespace Core
 {
+	namespace
+	{
+		int gChunkLoadLockDepth = 0;
+	}
+
+	bool IsChunkLoadInProgress()
+	{
+		return 0 < gChunkLoadLockDepth;
+	}
+
+	void NotifyChunkLoadLocked()
+	{
+		++gChunkLoadLockDepth;
+	}
+
+	void NotifyChunkLoadUnlocked()
+	{
+		if (0 < gChunkLoadLockDepth)
+			--gChunkLoadLockDepth;
+	}
+
 	/// @brief Serializes the current scene and resources to the selected .chunk file.
 	/// @param chunkPath Path to the .chunk file.
 	void ChunkLoader::SaveChunk(const char* chunkPath)
@@ -38,6 +61,17 @@ namespace Core
 	{
 		Lock();
 		::std::ifstream ifs(chunkPath);
+
+		if (Common::FTDS::HashMap<Common::FTDS::String, Common::IPlugin*>* plugins = GetAvailablePlugins())
+		{
+			for (auto it = plugins->Begin(); it != plugins->End(); ++it)
+			{
+				if (!*it || !(*it)->Value())
+					continue;
+				(*it)->Value()->ClearRegisteredComponents();
+			}
+		}
+
 		LoadChunkData(ifs);
 		LoadActorsData(ifs);
 		// LoadPlugins(ifs);
@@ -56,12 +90,14 @@ namespace Core
 
 		// Core::ResourceManager::GetInstance()->LoadResourcesFromChunk(ifs, premadeCount);
 
+		Common::FileIOHelper::EndBufferedLoad(ifs);
 		Unlock();
 	}
 
 	/// @brief Pauses game updates while chunk state is being changed.
 	void ChunkLoader::Lock()
 	{
+		NotifyChunkLoadLocked();
 		mCurrentChunkData->IsLoading = true;
 	}
 
@@ -69,6 +105,7 @@ namespace Core
 	void ChunkLoader::Unlock()
 	{
 		mCurrentChunkData->IsLoading = false;
+		NotifyChunkLoadUnlocked();
 	}
 
 	/// @brief Creates a temporary copy of a chunk so the source remains available during loading.
@@ -285,6 +322,7 @@ namespace Core
 		Scene* scene = SceneManager::GetInstance()->GetCurrentScene();
 		Common::FileIOHelper::BeginDataPackSave(out, ChunkKey::CHUNK_DATA);
 		Common::FileIOHelper::SaveInt(out, ChunkKey::ACTOR_COUNT, mCurrentChunkData->MaxActorID);
+		TagManager::GetInstance()->SaveProperties(out);
 		Common::FileIOHelper::EndDataPackSave(out, ChunkKey::CHUNK_DATA);
 	}
 
@@ -297,6 +335,7 @@ namespace Core
 		Common::FTDS::String pack(ChunkKey::CHUNK_DATA);
 		Common::FileIOHelper::BeginDataPackLoad(ifs, pack);
 		Common::FileIOHelper::LoadInt(ifs, ChunkKey::ACTOR_COUNT, maxActor);
+		TagManager::GetInstance()->LoadProperties(ifs);
 
 		Scene* scene = SceneManager::GetInstance()->GetCurrentScene();
 		scene->Actors()->Reserve(maxActor);

@@ -57,8 +57,10 @@ namespace Physics2D
 		{
 			const Math::FTVector2 center = GetOffsetPos();
 			b2Circle				circle = b2Circle{ { center.x, center.y }, mRadius };
-			b2ShapeDef				shapeDef = b2DefaultShapeDef();
-			GetShapeID()					 = b2CreateCircleShape(rb->GetBodyID(), &shapeDef, &circle);
+			b2ShapeDef shapeDef = b2DefaultShapeDef();
+			ConfigureShapeDefFromOwner(shapeDef);
+			GetShapeID() = b2CreateCircleShape(rb->GetBodyID(), &shapeDef, &circle);
+			BindShapeToCollider(GetShapeID());
 		}
 		else if (rb)
 		{

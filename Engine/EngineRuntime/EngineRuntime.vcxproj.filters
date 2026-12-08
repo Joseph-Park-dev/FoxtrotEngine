@@ -79,9 +79,6 @@
     <ClInclude Include="include\Actor\ActorData.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\Actor\ActorGroup.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="include\Actor\IActor.h">
       <Filter>Header Files</Filter>
     </ClInclude>

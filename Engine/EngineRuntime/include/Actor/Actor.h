@@ -97,15 +97,11 @@ namespace Core
 		/// @brief Returns the data used by this actor.
 		/// @return Borrowed access to the data.
 		CORE_API virtual Common::ActorData* GetData() override;
-		/// @brief Returns the actor group used by this actor.
-		/// @return Current actor group.
+		/// @brief Returns the legacy actor group used by this actor.
 		CORE_API virtual Common::ActorGroup GetActorGroup() const override;
-		/// @brief Returns the actor group ref used by this actor.
-		/// @return Borrowed access to the actor group ref.
-		/// @note Changes through the returned reference affect this object's stored state.
+		/// @brief Returns the legacy actor group ref used by this actor.
 		CORE_API virtual Common::ActorGroup& GetActorGroupRef() override;
-		/// @brief Returns the actor group ptr used by this actor.
-		/// @return Borrowed access to the actor group ptr.
+		/// @brief Returns the legacy actor group ptr used by this actor.
 		CORE_API virtual Common::ActorGroup* GetActorGroupPtr() override;
 		/// @brief Returns the name used by this actor.
 		/// @return Current name.
@@ -145,8 +141,7 @@ namespace Core
 		/// @brief Updates the is active used by subsequent operations.
 		/// @param isActive Replacement is active.
 		CORE_API virtual void SetIsActive(bool isActive) override;
-		/// @brief Updates the actor group used by subsequent operations.
-		/// @param group Replacement actor group.
+		/// @brief Updates the legacy actor group used by subsequent operations.
 		CORE_API virtual void SetActorGroup(Common::ActorGroup group) override;
 		/// @brief Updates the state used by subsequent operations.
 		/// @param state Replacement state.
@@ -198,5 +193,11 @@ namespace Core
 		/// @brief Restores actor components through the available plugin factories.
 		/// @param ifs Input stream positioned at the expected data; reading advances its position.
 		CORE_API virtual void LoadComponents(std::ifstream& ifs) override;
+		/// @brief Returns the tag index used by this actor.
+		CORE_API virtual const int& GetTag() const override;
+		/// @brief Returns the mutable tag index used by this actor.
+		CORE_API virtual int& GetTagRef() override;
+		/// @brief Tests whether this actor's tag matches the named tag.
+		CORE_API virtual bool CompareTag(const char* tagName) override;
 	};
 } // namespace Core

@@ -327,6 +327,14 @@ namespace Common
 		/// @return Current value of the line flag.
 		FT_CORE_API static bool GetLine(std::ifstream& ifs, Common::FTDS::String& str, char delimiter = '\n');
 
+		/// @brief Drops buffered pack state for one load stream before the ifstream is destroyed.
+		/// @param ifs Stream that may still be registered in the internal load map.
+		FT_CORE_API static void EndBufferedLoad(std::ifstream& ifs);
+		/// @brief Drops all buffered pack state (process or session shutdown).
+		FT_CORE_API static void ReleaseAllBufferedLoads();
+		/// @brief Clears in-memory chunk save buffers without writing to disk.
+		FT_CORE_API static void ReleaseSaveBuffers();
+
 	private:
 		static std::list<Common::FTDS::String> mDataBuffer;
 

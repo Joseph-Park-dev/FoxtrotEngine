@@ -98,7 +98,7 @@ namespace Foxtrot
 			return Status::AbiMismatch;
 		try
 		{
-			auto state = new PluginAdapter{ nullptr, create, false };
+			auto state = DBG_NEW PluginAdapter{ nullptr, create, false };
 			*out	   = { sizeof(*out), ModuleAbi, BuildAbi, sizeof(void*), name, state, PluginAdapter::Initialize, PluginAdapter::Shutdown, PluginAdapter::Destroy, PluginAdapter::Query };
 			return Status::Ok;
 		}

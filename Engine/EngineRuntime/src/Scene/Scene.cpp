@@ -28,7 +28,6 @@
 #include <algorithm>
 
 #include "Actor/Actor.h"
-#include "Actor/ActorGroup.h"
 #include "Manager/EventManager.h"
 #include "Manager/PluginManager.h"
 #include "TemplateFunctions.h"

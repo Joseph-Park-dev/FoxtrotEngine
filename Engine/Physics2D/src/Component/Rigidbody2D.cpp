@@ -117,9 +117,25 @@ namespace Physics2D
 		(void)inputDevice;
 	}
 
+	void Rigidbody2D::RequestDropThroughOneWay(float seconds)
+	{
+		if (seconds <= 0.f)
+			return;
+		mOneWayDropThroughTimer = seconds;
+	}
+
+	bool Rigidbody2D::IsDroppingThroughOneWay() const
+	{
+		return 0.f < mOneWayDropThroughTimer;
+	}
+
 	void Rigidbody2D::Update(float deltaTime)
 	{
-		(void)deltaTime;
+		if (mOneWayDropThroughTimer <= 0.f)
+			return;
+		mOneWayDropThroughTimer -= deltaTime;
+		if (mOneWayDropThroughTimer < 0.f)
+			mOneWayDropThroughTimer = 0.f;
 	}
 
 	void Rigidbody2D::LateUpdate(float deltaTime)
@@ -215,22 +231,22 @@ namespace Physics2D
 
 		b2BodyDef bodyDef	  = b2DefaultBodyDef();
 		int		  bodyTypeInt = ChunkKey::Rigidbody2D::BODY_TYPE_STATIC;
-		Common::FileIOHelper::LoadInt(ifs, bodyTypeInt);
+		Common::FileIOHelper::LoadInt(ifs, ChunkKey::Rigidbody2D::BODY_TYPE, bodyTypeInt);
 		bodyDef.type = static_cast<b2BodyType>(bodyTypeInt);
 
-		Common::FileIOHelper::LoadFloat(ifs, bodyDef.sleepThreshold);
+		Common::FileIOHelper::LoadFloat(ifs, ChunkKey::Rigidbody2D::SLEEP_THRESHOLD, bodyDef.sleepThreshold);
 		Math::FTVector2 linearVelocity(0.f, 0.f);
-		Common::FileIOHelper::LoadVector2(ifs, linearVelocity);
+		Common::FileIOHelper::LoadVector2(ifs, ChunkKey::Rigidbody2D::INITIAL_VELOCITY, linearVelocity);
 		bodyDef.linearVelocity = ToB2Vec2(linearVelocity);
-		Common::FileIOHelper::LoadBool(ifs, bodyDef.isEnabled);
-		Common::FileIOHelper::LoadBool(ifs, bodyDef.isBullet);
-		Common::FileIOHelper::LoadBool(ifs, bodyDef.isAwake);
-		Common::FileIOHelper::LoadFloat(ifs, bodyDef.gravityScale);
-		Common::FileIOHelper::LoadBool(ifs, bodyDef.motionLocks.angularZ);
-		Common::FileIOHelper::LoadBool(ifs, bodyDef.enableSleep);
-		Common::FileIOHelper::LoadFloat(ifs, bodyDef.angularVelocity);
-		Common::FileIOHelper::LoadFloat(ifs, bodyDef.angularDamping);
-		Common::FileIOHelper::LoadBool(ifs, bodyDef.allowFastRotation);
+		Common::FileIOHelper::LoadBool(ifs, ChunkKey::Rigidbody2D::IS_ENABLED, bodyDef.isEnabled);
+		Common::FileIOHelper::LoadBool(ifs, ChunkKey::Rigidbody2D::IS_BULLET, bodyDef.isBullet);
+		Common::FileIOHelper::LoadBool(ifs, ChunkKey::Rigidbody2D::IS_AWAKE, bodyDef.isAwake);
+		Common::FileIOHelper::LoadFloat(ifs, ChunkKey::Rigidbody2D::GRAVITY_SCALE, bodyDef.gravityScale);
+		Common::FileIOHelper::LoadBool(ifs, ChunkKey::Rigidbody2D::FIXED_ROTATION, bodyDef.motionLocks.angularZ);
+		Common::FileIOHelper::LoadBool(ifs, ChunkKey::Rigidbody2D::ENABLE_SLEEP, bodyDef.enableSleep);
+		Common::FileIOHelper::LoadFloat(ifs, ChunkKey::Rigidbody2D::ANGULAR_VELOCITY, bodyDef.angularVelocity);
+		Common::FileIOHelper::LoadFloat(ifs, ChunkKey::Rigidbody2D::ANGULAR_DAMPING, bodyDef.angularDamping);
+		Common::FileIOHelper::LoadBool(ifs, ChunkKey::Rigidbody2D::ALLOW_FAST_ROTATION, bodyDef.allowFastRotation);
 
 		if (GetOwner() && GetOwner()->GetTransform())
 		{

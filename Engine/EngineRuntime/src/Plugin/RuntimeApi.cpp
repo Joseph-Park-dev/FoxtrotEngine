@@ -4,6 +4,9 @@
 #include <algorithm>
 #include <cstring>
 #include <exception>
+#include <fstream>
+
+#include "FileSystem/FileIOHelper.h"
 
 #include "Manager/ResourceManager.h"
 #include "Foxtrot/Runtime/GameServices.h"
@@ -26,7 +29,9 @@ namespace
 		void*				Context;
 	};
 
-	std::vector<System>	  systems;
+	std::vector<System> systems;
+	// DynamicArray::Clear destroys String slots; Array::Clear would leak heap-backed FTDS strings.
+	Common::FTDS::DynamicArray<Common::FTDS::String> dLLList;
 	uint64_t			  nextToken = 1;
 	bool				  ticking	= false;
 	constexpr const char* DLL_LIST	= ".\\DLL List.ftconfig";
@@ -80,21 +85,22 @@ namespace
 	Common::IPlugin* corePlugin = nullptr;
 #endif // FOXTROT_EDITOR
 
-	void FT_CALL GetDLLList(Common::FTDS::Array<Common::FTDS::String>& list)
+	void FT_CALL GetDLLList(Common::FTDS::DynamicArray<Common::FTDS::String>& list)
 	{
 		std::ifstream dllList = std::ifstream(DLL_LIST);
 		Common::FTDS::String pack("DLL List");
 		size_t count = Common::FileIOHelper::BeginDataPackLoad(dllList, pack).first;
-		list.Reserve(count);
+		list.Clear();
 
 		Common::FTDS::String dll;
 		Common::FTDS::String key("DLL");
 		for (size_t i = 0; i < count; ++i)
 		{
 			Common::FileIOHelper::LoadBasicString(dllList, key, dll);
-			list[i].Assign(dll);
+			list.PushBack(dll);
 			dll.Clear();
 		}
+		Common::FileIOHelper::EndBufferedLoad(dllList);
 	}
 
 	/// @brief Initializes the services and state required before this object's runtime lifecycle begins.
@@ -174,6 +180,7 @@ namespace
 		corePlugin = nullptr;
 #endif // FOXTROT_EDITOR
 		systems.clear();
+		dLLList.Clear();
 		if (comInitialized)
 		{
 			CoUninitialize();
@@ -186,8 +193,24 @@ namespace
 	/// @note Unnamed parameter (void*): reserved by this interface or unused by this implementation.
 	void FT_CALL Destroy(void*) noexcept
 	{
-		Shutdown(nullptr);
+		try
+		{
+			if (initialized)
+				Shutdown(nullptr);
+			else if (Core::FTCore::GetInstance())
+				Core::FTCore::GetInstance()->ShutDown();
+		}
+		catch (...)
+		{
+			FtLog("Runtime destroy failed during service shutdown");
+		}
 		Core::FTCore::Destroy();
+		Core::PluginManager::TearDownRegistry();
+		systems.clear();
+		dLLList.Clear();
+		initialized		= false;
+		stopped			= false;
+		comInitialized	= false;
 	}
 
 	/// @brief Associates the supplied implementation with the owning host or registry.
@@ -254,8 +277,7 @@ namespace
 	=====================================*/
 
 	// This will be accessed through func "Query"
-	Foxtrot::RuntimeControl					  control{ Attach, Run, Stop, Detach };
-	Common::FTDS::Array<Common::FTDS::String> dLLList;
+	Foxtrot::RuntimeControl control{ Attach, Run, Stop, Detach };
 
 	/// @brief Returns the named module service supported by this ABI adapter.
 	/// @note Unnamed parameter (void*): reserved by this interface or unused by this implementation.

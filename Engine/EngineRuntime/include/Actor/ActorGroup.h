@@ -6,9 +6,8 @@
 // See LICENSE in root directory for full details.
 // ----------------------------------------------------------------
 /// <summary>
-/// A tag that sorts the Actors to groups.
-/// This is used for making collision marks, or executing a group-based
-/// operations.
+/// Legacy actor classification enum kept for IActor ABI compatibility.
+/// Tag indices are authoritative; this maps to well-known tag names.
 /// </summary>
 
 #pragma once

@@ -1,6 +1,7 @@
 #pragma once
-#include <memory>
 #include <cassert>
+#include <cstdlib>
+#include <cstring>
 #include <type_traits>
 
 #include "../Iterator/FTIterator.h"
@@ -96,7 +97,7 @@ namespace Common
 			{
 				if (newCapacity <= mCapacity)
 					return;
-				AllocateMem(newCapacity);
+				ReAllocateMem(newCapacity);
 			}
 
 			// Clears the data, leaving the capacity unchanged.
@@ -178,15 +179,39 @@ namespace Common
 				mCapacity = 0;
 			}
 
-			/// @brief Reallocates backing storage and zeroes every slot, including previously stored contents.
+			/// @brief Allocates fresh backing storage and zeroes every slot.
 			/// @param newCap New number of backing-storage slots.
-			/// @note Reallocation invalidates pointers, references, and iterators into the old storage.
+			/// @note Call only when no live storage is attached (for example after ReleaseStorage).
 			virtual void AllocateMem(size_t newCap)
 			{
-				// Create an array with renewed capacity.
-				mData = static_cast<TYPE*>(realloc(mData, sizeof(TYPE) * newCap));
-				memset(mData, NULL, sizeof(TYPE) * newCap);
-				// Set new capacity.
+				if (newCap == 0)
+					return;
+
+				TYPE* block = static_cast<TYPE*>(malloc(sizeof(TYPE) * newCap));
+				if (!block)
+					return;
+
+				memset(block, 0, sizeof(TYPE) * newCap);
+				mData	  = block;
+				mCapacity = newCap;
+			}
+
+			/// @brief Grows or shrinks backing storage while preserving existing slot contents.
+			/// @param newCap New number of backing-storage slots.
+			/// @note Reallocation invalidates pointers, references, and iterators into the old storage.
+			virtual void ReAllocateMem(size_t newCap)
+			{
+				if (newCap == 0)
+					return;
+
+				const size_t prevCapacity = mCapacity;
+				TYPE*		 renewed	  = static_cast<TYPE*>(realloc(mData, sizeof(TYPE) * newCap));
+				if (!renewed)
+					return;
+
+				mData = renewed;
+				if (prevCapacity < newCap)
+					memset(&mData[prevCapacity], 0, sizeof(TYPE) * (newCap - prevCapacity));
 				mCapacity = newCap;
 			}
 

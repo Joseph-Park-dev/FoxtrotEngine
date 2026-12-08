@@ -27,6 +27,7 @@
 #include "EditorSceneManager.h"
 #include "Manager/DirectoryHelper.h"
 #include "Manager/PluginManager.h"
+#include "EventSystem/EventFunctions.h"
 #include "EditorCamera.h"
 #include "Manager/ResourceManager.h"
 #include "EditorUtils.h"
@@ -290,7 +291,7 @@ namespace Editor
 
 		mGameCamera = static_cast<D3D11::Camera*>(graphicsFac->CreateCamera());
 		mGameCamera->Initialize(mGameWin, 64, 1.8f);
-		EditorSceneManager::GetInstance()->Initialize(new EditorScene);
+		EditorSceneManager::GetInstance()->Initialize(DBG_NEW EditorScene);
 		// Camera::GetInstance()->Initialize(GetGameWindow(), 64.f, 1.8f);
 		mEditorCamera = DBG_NEW Editor::EditorCamera;
 		mEditorCamera->Initialize(mEditorWin, 64, 1.8f);
@@ -378,7 +379,7 @@ namespace Editor
 		Common::FTDS::DynamicArray<Common::IActor*>* actors = scene->Actors();
 		for (auto actor = actors->Begin(); actor != actors->End(); ++actor)
 		{
-			if (!(*actor) || !(*actor)->GetIsActive())
+			if (!(*actor) || !Core::IsActorActive(*actor))
 				continue;
 
 			Common::FTDS::DynamicArray<Common::IComponent*>* components = (*actor)->GetComponents();
@@ -471,7 +472,7 @@ namespace Editor
 		Common::FTDS::DynamicArray<Common::IActor*>* actors = scene->Actors();
 		for (auto actor = actors->Begin(); actor != actors->End(); ++actor)
 		{
-			if (!(*actor) || !(*actor)->GetIsActive())
+			if (!(*actor) || !Core::IsActorActive(*actor))
 				continue;
 
 			Common::FTDS::DynamicArray<Common::IComponent*>* components = (*actor)->GetComponents();
@@ -568,6 +569,12 @@ namespace Editor
 
 		if (mGuiReady)
 		{
+			// Destroy editor actors (and plugin-owned components) before ShutDown unloads DLLs.
+			if (EditorSceneManager::GetInstance())
+			{
+				if (EditorScene* scene = EditorSceneManager::GetInstance()->GetEditorScene())
+					scene->DeleteAll();
+			}
 			EditorLayer::GetInstance()->ShutDown();
 			D3D11::SetEditorGuiContext(nullptr);
 			Core::SetEditorGuiContext(nullptr);

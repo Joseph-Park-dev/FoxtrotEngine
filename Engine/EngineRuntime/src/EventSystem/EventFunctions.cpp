@@ -12,8 +12,8 @@
 #include "Manager/EventManager.h"
 #include "Manager/ResourceManager.h"
 #include "ResourceSystem/FTPremade.h"
-#include "Actor/ActorGroup.h"
 #include "Actor/Actor.h"
+#include "Actor/ActorData.h"
 #include "Actor/Transform.h"
 #include "FTMath.h"
 #include "EventSystem/EventType.h"
@@ -23,15 +23,13 @@ namespace Core
 {
 	/// @brief Creates an actor instance and schedules it for the requested scene or group.
 	/// @param actor Actor participating in this operation.
-	/// @param actorGroup Actor group used for scene classification.
-	/// @param pos Position or zero-based insertion index.
+	/// @param pos World position for the new actor.
 	/// @return Created instantiate instance or resource.
-	Common::IActor* Instantiate(Common::IActor* actor, Common::ActorGroup actorGroup, Math::FTVector3 pos)
+	Common::IActor* Instantiate(Common::IActor* actor, Math::FTVector3 pos)
 	{
 		if (!actor)
 			return nullptr;
 
-		actor->SetActorGroup(actorGroup);
 		if (actor->GetTransform())
 			actor->GetTransform()->SetWorldPosition(pos);
 
@@ -77,5 +75,17 @@ namespace Core
 		addedEvent.incident	 = EVENT_TYPE::DESTROY_ACTOR;
 		addedEvent.eventData = actor;
 		EventManager::GetInstance()->AddEvent(addedEvent);
+	}
+
+	bool IsActorActive(Common::IActor* actor)
+	{
+		if (!actor)
+			return false;
+
+		Common::ActorData* data = actor->GetData();
+		if (!data)
+			return false;
+
+		return data->GetIsActive();
 	}
 } // namespace Core

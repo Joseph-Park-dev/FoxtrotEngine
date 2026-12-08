@@ -314,6 +314,9 @@ namespace Editor
 	/// @brief Releases runtime services and resources during engine shutdown.
 	void CommandHistory::ShutDown()
 	{
+		if (!mPrevious)
+			return;
+
 		auto iter = mPrevious->Begin();
 		for (size_t i = 0; i < mPrevious->GetSize(); ++i, ++iter)
 			if (*iter)
@@ -325,8 +328,11 @@ namespace Editor
 				delete *iter;
 
 		delete mCurrent;
+		mCurrent = nullptr;
 		delete mPrevious;
+		mPrevious = nullptr;
 		delete mNext;
+		mNext = nullptr;
 	}
 
 	/// @brief Returns the current command used by this command history.
@@ -349,6 +355,7 @@ namespace Editor
 	/// @brief Completes destruction through the object's inheritance hierarchy.
 	CommandHistory::~CommandHistory()
 	{
+		ShutDown();
 	}
 
 	extern "C"

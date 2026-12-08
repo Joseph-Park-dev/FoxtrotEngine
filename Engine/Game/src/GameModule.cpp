@@ -1,6 +1,7 @@
 #include "Foxtrot/Core/CoreApi.h"
 #include "Foxtrot/Runtime/GameServices.h"
 #include "Foxtrot/Runtime/RuntimeApi.h"
+#include "Debugging/DebugMemAlloc.h"
 #include "Script.h"
 #include <cstring>
 namespace
@@ -96,7 +97,7 @@ FT_EXPORT Foxtrot::Status FT_CALL FtGetModuleAPI(uint32_t abi, uint32_t bytes, F
 		return Foxtrot::Status::AbiMismatch;
 	try
 	{
-		auto state = new GameState;
+		auto state = DBG_NEW GameState;
 		*out	   = { sizeof(*out), Foxtrot::ModuleAbi, Foxtrot::BuildAbi, sizeof(void*), "Game", state, Initialize, Shutdown, Destroy, Query };
 		return Foxtrot::Status::Ok;
 	}

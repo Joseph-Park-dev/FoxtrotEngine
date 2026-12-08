@@ -26,6 +26,7 @@
 
 #include "Manager/ResourceManager.h"
 
+#include "Debugging/DebugMemAlloc.h"
 #include <type_traits>
 
 #include "ResourceSystem/D3D11Resource.h"
@@ -664,16 +665,16 @@ namespace D3D11
 	/// @brief Initializes the resource packs owned by the manager.
 	/// @note Initializes the :ResourceManager base or delegates to its constructor.
 	ResourceManager::ResourceManager()
-		: mSpriteAnimations(new Common::ResourcePack<FTSpriteAnimation>(16))
-		, mSpineAnimations(new Common::ResourcePack<FTSpineAnimation>(16))
-		, mMaterials(new Common::ResourcePack<FTMaterial>(16))
-		, mMeshGroups(new Common::ResourcePack<FTMeshGroup>(16))
-		, mVertexShaders(new Common::ResourcePack<FTVertexShader>(16))
-		, mGeometryShaders(new Common::ResourcePack<FTGeometryShader>(16))
-		, mPixelShaders(new Common::ResourcePack<FTPixelShader>(16))
-		, mSprites(new Common::ResourcePack<FTSprite>(16))
-		, mTileMaps(new Common::ResourcePack<FTTileMap>(16))
-		, mPSOs(new Common::ResourcePack<D3D11PSO>(16))
+		: mSpriteAnimations(DBG_NEW Common::ResourcePack<FTSpriteAnimation>(16))
+		, mSpineAnimations(DBG_NEW Common::ResourcePack<FTSpineAnimation>(16))
+		, mMaterials(DBG_NEW Common::ResourcePack<FTMaterial>(16))
+		, mMeshGroups(DBG_NEW Common::ResourcePack<FTMeshGroup>(16))
+		, mVertexShaders(DBG_NEW Common::ResourcePack<FTVertexShader>(16))
+		, mGeometryShaders(DBG_NEW Common::ResourcePack<FTGeometryShader>(16))
+		, mPixelShaders(DBG_NEW Common::ResourcePack<FTPixelShader>(16))
+		, mSprites(DBG_NEW Common::ResourcePack<FTSprite>(16))
+		, mTileMaps(DBG_NEW Common::ResourcePack<FTTileMap>(16))
+		, mPSOs(DBG_NEW Common::ResourcePack<D3D11PSO>(16))
 	{
 	}
 

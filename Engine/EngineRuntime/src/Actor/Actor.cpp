@@ -13,7 +13,6 @@
 
 #include "Actor/ActorData.h"
 #include "Scene/Scene.h"
-#include "Actor/ActorGroup.h"
 #include "Actor/Transform.h"
 #include "FileSystem/ChunkLoader.h"
 #include "FileSystem/FileIOHelper.h"
@@ -21,6 +20,7 @@
 #include "Debugging/DebugMemAlloc.h"
 #include "ResourceSystem/FTPremade.h"
 #include "Manager/SceneManager.h"
+#include "Manager/TagManager.h"
 #include "FileSystem/BufferSizes.h"
 #include "FileSystem/NullKeys.h"
 
@@ -37,7 +37,6 @@ namespace Core
 		mData->Owner	  = this;
 		mData->Name		  = "New Empty Actor";
 		mData->ID		  = id;
-		mData->ActorGroup = Common::ActorGroup::DEFAULT;
 		mData->State	  = Common::ActorState::ALIVE;
 		mData->IsActive	  = true;
 		mData->Transform  = DBG_NEW	 Transform(this);
@@ -45,6 +44,7 @@ namespace Core
 		mData->Parent	  = nullptr;
 		mData->Children	  = DBG_NEW Common::FTDS::DynamicArray<Common::IActor*>;
 		mData->DrawOrder  = 0;
+		mData->Tag		  = Common::DefaultVal::TAG;
 	}
 
 	/// @brief Initializes an actor's identity, transform, and component/child collections.
@@ -57,7 +57,6 @@ namespace Core
 		mData->Owner = this;
 		mData->Name = "New Copied Actor";
 		mData->ID	= id;
-		SetActorGroup(actor->GetActorGroup());
 		mData->State	  = Common::ActorState::ALIVE;
 		mData->IsActive	  = true;
 		mData->Transform  = DBG_NEW	 Transform(this);
@@ -65,6 +64,7 @@ namespace Core
 		SetParent(actor->GetParent());
 		mData->Children	 = DBG_NEW Common::FTDS::DynamicArray<Common::IActor*>;
 		mData->DrawOrder = actor->GetData()->DrawOrder;
+		mData->Tag		 = actor->GetTag();
 
 		mData->Name.Assign(actor->GetNameRef());
 
@@ -84,7 +84,6 @@ namespace Core
 		mData->Owner = this;
 		mData->Name = "New Copied Actor";
 		mData->ID	= id;
-		SetActorGroup(actor->GetActorGroup());
 		mData->State	  = Common::ActorState::ALIVE;
 		mData->IsActive	  = true;
 		mData->Transform  = DBG_NEW	 Transform(this);
@@ -92,6 +91,7 @@ namespace Core
 		SetParent(actor->GetParent());
 		mData->Children	 = DBG_NEW Common::FTDS::DynamicArray<Common::IActor*>;
 		mData->DrawOrder = actor->GetData()->DrawOrder;
+		mData->Tag		 = actor->GetTag();
 
 		mData->Name.Assign(actor->GetNameRef());
 
@@ -182,26 +182,19 @@ namespace Core
 		return mData;
 	}
 
-	/// @brief Returns the actor group used by this actor.
-	/// @return Current actor group.
 	Common::ActorGroup Actor::GetActorGroup() const
 	{
-		return mData->ActorGroup;
+		return mData->GetActorGroup();
 	}
 
-	/// @brief Returns the actor group ref used by this actor.
-	/// @return Borrowed access to the actor group ref.
-	/// @note Changes through the returned reference affect this object's stored state.
 	Common::ActorGroup& Actor::GetActorGroupRef()
 	{
-		return mData->ActorGroup;
+		return mData->GetActorGroupRef();
 	}
 
-	/// @brief Returns the actor group ptr used by this actor.
-	/// @return Borrowed access to the actor group ptr.
 	Common::ActorGroup* Actor::GetActorGroupPtr()
 	{
-		return &mData->ActorGroup;
+		return mData->GetActorGroupPtr();
 	}
 
 	/// @brief Returns the name used by this actor.
@@ -289,11 +282,9 @@ namespace Core
 		mData->IsActive = isActive;
 	}
 
-	/// @brief Updates the actor group used by subsequent operations.
-	/// @param group Replacement actor group.
 	void Actor::SetActorGroup(Common::ActorGroup group)
 	{
-		mData->ActorGroup = group;
+		mData->SetActorGroup(group);
 	}
 
 	/// @brief Updates the state used by subsequent operations.
@@ -442,5 +433,20 @@ namespace Core
 	void Actor::LoadComponents(std::ifstream& ifs)
 	{
 		mData->LoadComponents(ifs);
+	}
+
+	const int& Actor::GetTag() const
+	{
+		return mData->Tag;
+	}
+
+	int& Actor::GetTagRef()
+	{
+		return mData->Tag;
+	}
+
+	bool Actor::CompareTag(const char* tagName)
+	{
+		return TagManager::GetInstance()->CompareTag(mData->Tag, tagName);
 	}
 } // namespace Core

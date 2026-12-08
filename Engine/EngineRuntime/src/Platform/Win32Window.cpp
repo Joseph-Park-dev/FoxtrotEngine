@@ -91,7 +91,7 @@ extern "C" HWND FtCreateNativeWindow(const char* title, unsigned int width, unsi
 	HWND handle = CreateWindowExW(0, ClassName, wide.c_str(), WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, rect.right - rect.left, rect.bottom - rect.top, nullptr, nullptr, wc.hInstance, state);
 	if (!handle)
 		return nullptr;
-	windows.push_back(std::move(state));
+	windows.push_back(state);
 	ShowWindow(handle, SW_SHOW);
 	return handle;
 }
@@ -108,6 +108,7 @@ extern "C" void FtDestroyNativeWindow(HWND handle) noexcept
 
 	RemovePropW(handle, L"Foxtrot.Runtime.State");
 	DestroyWindow(handle);
+	delete *it;
 	windows.erase(it);
 }
 

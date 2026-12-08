@@ -77,6 +77,10 @@ namespace Physics2D
 		/// </summary>
 		PHYSICS2D_API static bool IsPhysicsWorldValid();
 
+		/// @brief Ignores one-way platform collisions briefly (drop-through).
+		PHYSICS2D_API void RequestDropThroughOneWay(float seconds = 0.35f);
+		PHYSICS2D_API bool IsDroppingThroughOneWay() const;
+
 	public:
 		void Initialize() override;
 		void Setup() override;
@@ -103,6 +107,7 @@ namespace Physics2D
 		void PrepareForSimulation();
 
 		b2BodyDef mBodyDefCache;
+		float	  mOneWayDropThroughTimer = 0.f;
 
 #ifdef FOXTROT_EDITOR
 	public:

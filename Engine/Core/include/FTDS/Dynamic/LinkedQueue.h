@@ -1,4 +1,5 @@
 #pragma once
+#include "Debugging/DebugMemAlloc.h"
 #include "LinkedStack.h"
 #include "Node.h"
 
@@ -14,7 +15,7 @@ namespace Common
 			/// @param value Value to assign, insert, or process.
 			void Enqueue(TYPE value)
 			{
-				Node<TYPE>* node = new Node<TYPE>(value);
+				Node<TYPE>* node = DBG_NEW Node<TYPE>(value);
 				if (!mFront)
 				{
 					mFront = node;
@@ -87,11 +88,11 @@ namespace Common
 		FTDS::LinkedQueue<int*> queue;
 
 		// Pushing into the queue
-		queue.Enqueue(new int(0));
-		queue.Enqueue(new int(1));
-		queue.Enqueue(new int(2));
-		queue.Enqueue(new int(3));
-		queue.Enqueue(new int(4));
+		queue.Enqueue(DBG_NEW int(0));
+		queue.Enqueue(DBG_NEW int(1));
+		queue.Enqueue(DBG_NEW int(2));
+		queue.Enqueue(DBG_NEW int(3));
+		queue.Enqueue(DBG_NEW int(4));
 
 		// Getting the size of the queue
 		size_t size = queue.Size();

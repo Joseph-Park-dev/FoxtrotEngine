@@ -11,6 +11,7 @@
 
 #include "Actor/IActor.h"
 #include "Actor/ActorData.h"
+#include "EventSystem/EventFunctions.h"
 #include "InputSystem/D3D11InputDevice.h"
 #include "Renderer/D3D11Renderer.h"
 #include "Renderer/D3D11Window.h"
@@ -314,6 +315,9 @@ namespace D3D11
 		D3D11::D3D11EditorResourceService* mEditorResources = nullptr;
 #endif
 
+		void ReleaseOwnedResources();
+
+		bool				mResourcesReleased = false;
 		static D3D11Plugin* mInstance;
 	};
 
@@ -506,7 +510,8 @@ namespace D3D11
 
 		for (auto iter = mRegisteredComps->Begin(); iter != mRegisteredComps->End(); ++iter)
 		{
-			if (!(*iter)->GetOwner()->GetIsActive())
+			Common::IActor* owner = (*iter)->GetOwner();
+			if (!owner || !Core::IsActorActive(owner))
 				continue;
 			(*iter)->Update(deltaTime);
 		}
@@ -521,7 +526,8 @@ namespace D3D11
 
 		for (auto iter = mRegisteredComps->Begin(); iter != mRegisteredComps->End(); ++iter)
 		{
-			if (!(*iter)->GetOwner()->GetIsActive())
+			Common::IActor* owner = (*iter)->GetOwner();
+			if (!owner || !Core::IsActorActive(owner))
 				continue;
 			(*iter)->LateUpdate(deltaTime);
 		}
@@ -541,7 +547,8 @@ namespace D3D11
 			{
 				if (!(*iter) || Core::IsComponentRenderingSuspended(*iter))
 					continue;
-				if (!(*iter)->GetOwner()->GetIsActive())
+				Common::IActor* owner = (*iter)->GetOwner();
+				if (!owner || !Core::IsActorActive(owner))
 					continue;
 				(*iter)->Render(mRenderer, mCamera);
 			}
@@ -610,8 +617,49 @@ namespace D3D11
 	}
 
 	/// @brief Provides an empty lifecycle or extension hook for this implementation.
+	void D3D11Plugin::ReleaseOwnedResources()
+	{
+		if (mResourcesReleased)
+			return;
+		mResourcesReleased = true;
+
+#ifdef FOXTROT_EDITOR
+		delete mEditorResources;
+		mEditorResources = nullptr;
+#endif
+		D3D11::ResourceManager::Destroy();
+		D3D11::AnimationManager::Destroy();
+		D3D11::DebugShapes::Destroy();
+		if (mRegisteredComps)
+		{
+			delete mRegisteredComps;
+			mRegisteredComps = nullptr;
+		}
+		if (mInputDevices)
+		{
+			for (auto it = mInputDevices->Begin(); it != mInputDevices->End(); ++it)
+				delete *it;
+			delete mInputDevices;
+			mInputDevices = nullptr;
+		}
+		delete mCamera;
+		mCamera = nullptr;
+		if (mRenderer && mRenderer->GetContext())
+			mRenderer->GetContext()->ClearState();
+		if (mWindows)
+		{
+			for (auto it = mWindows->Begin(); it != mWindows->End(); ++it)
+				delete *it;
+			delete mWindows;
+			mWindows = nullptr;
+		}
+		delete mRenderer;
+		mRenderer = nullptr;
+	}
+
 	void D3D11Plugin::ShutDown()
 	{
+		ReleaseOwnedResources();
 	}
 
 	/// @brief Returns the plugin instance created by the module factory.
@@ -643,23 +691,7 @@ namespace D3D11
 	{
 		if (mInstance == this)
 			mInstance = nullptr;
-#ifdef FOXTROT_EDITOR
-		delete mEditorResources;
-#endif
-		D3D11::ResourceManager::Destroy();
-		D3D11::AnimationManager::Destroy();
-		D3D11::DebugShapes::Destroy();
-		delete mRegisteredComps;
-		for (auto it = mInputDevices->Begin(); it != mInputDevices->End(); ++it)
-			delete *it;
-		delete mInputDevices;
-		delete mCamera;
-		if (mRenderer && mRenderer->GetContext())
-			mRenderer->GetContext()->ClearState();
-		for (auto it = mWindows->Begin(); it != mWindows->End(); ++it)
-			delete *it;
-		delete mWindows;
-		delete mRenderer;
+		ReleaseOwnedResources();
 	}
 
 	/// @brief Restores plugin manager state from the chunk stream.

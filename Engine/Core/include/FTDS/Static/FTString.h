@@ -159,17 +159,44 @@ namespace Common
 			/// @param val Value to assign, insert, or process.
 			void Assign(const char* val)
 			{
-				size_t inputLength = StrLen(val);
-				this->Reserve(inputLength + 1);
+				if (!val)
+				{
+					Clear();
+					return;
+				}
 
-				strcpy_s(this->mData, sizeof(char) * inputLength + 1, val);
-				this->Size() = inputLength + 1;
+				size_t inputLength = StrLen(val);
+				const size_t needed = inputLength + 1;
+
+				size_t selfOffset = 0;
+				const bool fromSelf = this->mData != nullptr && val >= this->mData
+					&& val < this->mData + this->mCapacity;
+				if (fromSelf)
+					selfOffset = static_cast<size_t>(val - this->mData);
+
+				if (needed > this->mCapacity)
+					this->AllocateMem(needed);
+				else if (needed < this->mCapacity)
+					this->ReAllocateMem(needed);
+
+				if (fromSelf)
+				{
+					if (selfOffset != 0)
+						memmove_s(this->mData, this->mCapacity, this->mData + selfOffset, needed);
+					this->mData[inputLength] = '\0';
+				}
+				else
+					memcpy_s(this->mData, this->mCapacity, val, needed);
+
+				this->Size() = needed;
 			}
 
 			/// @brief Replaces the stored contents with the supplied source values.
 			/// @param val Value to assign, insert, or process.
 			void Assign(const Common::FTDS::String& val)
 			{
+				if (&val == this)
+					return;
 				Assign(val.C_Str());
 			}
 
@@ -466,7 +493,7 @@ namespace Common
 		/// @param newCap New number of backing-storage slots.
 		/// @note Reallocation invalidates pointers, references, and iterators into the old storage.
 		template <>
-		inline void FTDS::Array<Common::FTDS::String>::AllocateMem(size_t newCap)
+		inline void FTDS::Array<Common::FTDS::String>::ReAllocateMem(size_t newCap)
 		{
 			// malloc pairs with Array::ReleaseStorage. new[] does not: ~Array
 			// runs while EngineRuntime unloads and free() would fault on that block.
@@ -495,9 +522,9 @@ namespace Common
 		/// @brief Reallocates String slots with real constructors. realloc would leave those slots unconstructed.
 		/// @param newCap New number of backing-storage slots.
 		template <>
-		inline void Common::FTDS::DynamicArray<Common::FTDS::String>::AllocateMem(size_t newCap)
+		inline void Common::FTDS::DynamicArray<Common::FTDS::String>::ReAllocateMem(size_t newCap)
 		{
-			Common::FTDS::Array<Common::FTDS::String>::AllocateMem(newCap);
+			Common::FTDS::Array<Common::FTDS::String>::ReAllocateMem(newCap);
 		}
 
 		/// @brief Destroys constructed String slots before releasing their block.
@@ -527,7 +554,7 @@ namespace Common
 			if (this->mCapacity <= mSize)
 			{
 				// Grow the array by double.
-				this->AllocateMem(mSize * 2);
+				this->ReAllocateMem(mSize * 2);
 			}
 
 			// Assign the value.
@@ -545,7 +572,7 @@ namespace Common
 			if (this->mCapacity <= mSize)
 			{
 				// Grow the array by double.
-				Common::FTDS::DynamicArray<Common::FTDS::String*>::AllocateMem(mSize * 2);
+				Common::FTDS::DynamicArray<Common::FTDS::String*>::ReAllocateMem(mSize * 2);
 			}
 
 			this->mData;

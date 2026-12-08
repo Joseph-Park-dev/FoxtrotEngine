@@ -14,6 +14,7 @@
 
 #include "Actor/ActorData.h"
 #include "Actor/IActor.h"
+#include "EventSystem/EventFunctions.h"
 #include "Component/AudioPlayer.h"
 #include "Core/FTCore.h"
 #include "Debugging/DebugFuncs.h"
@@ -288,7 +289,8 @@ namespace Sound
 
 		for (auto iter = mRegisteredComps->Begin(); iter != mRegisteredComps->End(); ++iter)
 		{
-			if (!*iter || !(*iter)->GetOwner() || !(*iter)->GetOwner()->GetIsActive())
+			Common::IActor* owner = *iter ? (*iter)->GetOwner() : nullptr;
+			if (!*iter || !owner || !Core::IsActorActive(owner))
 				continue;
 			(*iter)->Update(deltaTime);
 		}
@@ -301,7 +303,8 @@ namespace Sound
 
 		for (auto iter = mRegisteredComps->Begin(); iter != mRegisteredComps->End(); ++iter)
 		{
-			if (!*iter || !(*iter)->GetOwner() || !(*iter)->GetOwner()->GetIsActive())
+			Common::IActor* owner = *iter ? (*iter)->GetOwner() : nullptr;
+			if (!*iter || !owner || !Core::IsActorActive(owner))
 				continue;
 			(*iter)->LateUpdate(deltaTime);
 		}

@@ -49,6 +49,16 @@ public:
 	/// @return Ok when the module was released. InvalidArgument when this host did not load it. Busy when the module must stay mapped. Failed when unload did not complete.
 	Foxtrot::Status Unload(const char* expectedName);
 
+	/// @brief Shuts down and destroys hosted modules while keeping their DLLs mapped.
+	/// @note Call before debug leak dumps so allocations are freed while CRT metadata is still valid.
+	void FinalizeServices() noexcept;
+
+	/// @brief Drops host bookkeeping strings while keeping module handles mapped for leak dumps and later FreeLibrary.
+	void ReleaseLoadMetadata() noexcept;
+
+	/// @brief Clears EXE host heap state and returns module handles for FreeLibrary after the CRT leak dump.
+	void DetachModulesForLeakDump(std::vector<HMODULE>& moduleHandlesOut) noexcept;
+
 	/// @brief Shuts down, destroys, and unloads modules in reverse load order.
 	/// @note Invalidates all descriptors and service pointers obtained from these modules.
 	void Shutdown() noexcept;
@@ -59,10 +69,11 @@ private:
 		HMODULE			   Handle{};
 		Foxtrot::ModuleAPI API{};
 		bool			   Initialized{};
+		bool			   Finalized{};
 		std::wstring	   File;
 	};
 
-	/// @brief Root directory path where the DLL is loaded from.
+	/// @brief Executable directory (including trailing separator); stack-backed to avoid CRT leak noise in ModuleHost().
 	std::wstring						mDir;
 	std::vector<std::unique_ptr<Entry>> mEntries;
 	Foxtrot::HostServices				mServices{};

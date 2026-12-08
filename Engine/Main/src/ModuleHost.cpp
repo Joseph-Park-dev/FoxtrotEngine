@@ -6,6 +6,20 @@
 
 namespace
 {
+	void ReleaseFileIOHelperSessionIfLoaded() noexcept
+	{
+		HMODULE core = GetModuleHandleW(L"Core.dll");
+		if (!core)
+			return;
+		using ReleaseFn = void(__cdecl*)() noexcept;
+		auto release = reinterpret_cast<ReleaseFn>(GetProcAddress(core, "FtReleaseFileIOHelperSession"));
+		if (release)
+			release();
+	}
+}
+
+namespace
+{
 	bool IsPinnedModule(const char* name)
 	{
 		return !name || std::strcmp(name, "Core") == 0 || std::strcmp(name, "EngineRuntime") == 0 || std::strcmp(name, "Editor") == 0 || std::strcmp(name, "FoxtrotD3D11") == 0 || std::strcmp(name, "D3D11") == 0;
@@ -28,12 +42,11 @@ namespace
 /// @throws std::runtime_error If the executable directory cannot be resolved.
 ModuleHost::ModuleHost()
 {
-	// Resolves directory path
-	auto path = std::make_unique<wchar_t[]>(32768);
-	DWORD	 count = GetModuleFileNameW(nullptr, path.get(), 32768);
+	wchar_t path[32768]{};
+	DWORD	count = GetModuleFileNameW(nullptr, path, 32768);
 	if (!count || count == 32768)
 		throw std::runtime_error("Cannot resolve executable directory");
-	mDir.assign(path.get(), count);
+	mDir.assign(path, count);
 	mDir.resize(mDir.find_last_of(L"\\/") + 1);
 
 	mServices = { sizeof(mServices), this, [](void* self, const char* name) noexcept {
@@ -255,19 +268,87 @@ Foxtrot::Status ModuleHost::Unload(const char* expectedName)
 	return Foxtrot::Status::Ok;
 }
 
+/// @brief Shuts down and destroys hosted modules while keeping their DLLs mapped.
+void ModuleHost::FinalizeServices() noexcept
+{
+	Foxtrot::RuntimeControl* control = nullptr;
+	if (const Foxtrot::ModuleAPI* runtime = Find("EngineRuntime"))
+	{
+		if (runtime->Query)
+			control = static_cast<Foxtrot::RuntimeControl*>(runtime->Query(runtime->Instance, "RuntimeControl"));
+	}
+
+	for (auto it = mEntries.rbegin(); it != mEntries.rend(); ++it)
+	{
+		Entry& entry = **it;
+		if (entry.Finalized)
+			continue;
+
+		if (control && control->Detach && entry.API.Name && std::strcmp(entry.API.Name, "Core") != 0 &&
+			std::strcmp(entry.API.Name, "EngineRuntime") != 0)
+			control->Detach(entry.API.Name);
+
+		if (entry.Initialized && entry.API.Shutdown)
+			entry.API.Shutdown(entry.API.Instance);
+		if (entry.API.Destroy)
+			entry.API.Destroy(entry.API.Instance);
+
+		entry.Initialized = false;
+		entry.Finalized	  = true;
+		std::fprintf(stderr, "Finalized %s\n", entry.API.Name ? entry.API.Name : "(module)");
+	}
+}
+
+/// @brief Drops host bookkeeping strings while keeping module handles mapped for leak dumps and later FreeLibrary.
+void ModuleHost::ReleaseLoadMetadata() noexcept
+{
+	ReleaseFileIOHelperSessionIfLoaded();
+	mDir.clear();
+	mDir.shrink_to_fit();
+	for (auto& entry : mEntries)
+	{
+		if (!entry)
+			continue;
+		entry->File.clear();
+		entry->File.shrink_to_fit();
+	}
+}
+
+void ModuleHost::DetachModulesForLeakDump(std::vector<HMODULE>& moduleHandlesOut) noexcept
+{
+	ReleaseFileIOHelperSessionIfLoaded();
+	mDir.clear();
+	mDir.shrink_to_fit();
+	moduleHandlesOut.clear();
+	moduleHandlesOut.reserve(mEntries.size());
+	for (auto& entry : mEntries)
+	{
+		if (!entry)
+			continue;
+		if (entry->Handle)
+			moduleHandlesOut.push_back(entry->Handle);
+		entry->File.clear();
+		entry->File.shrink_to_fit();
+		entry->Handle = nullptr;
+	}
+	mEntries.clear();
+	mEntries.shrink_to_fit();
+}
+
 /// @brief Shuts down, destroys, and unloads modules in reverse load order.
 /// @note Invalidates all descriptors and service pointers obtained from these modules.
 void ModuleHost::Shutdown() noexcept
 {
+	FinalizeServices();
 	while (!mEntries.empty())
 	{
 		auto e = std::move(mEntries.back());
 		mEntries.pop_back();
-		if (e->Initialized)
-			e->API.Shutdown(e->API.Instance);
-		e->API.Destroy(e->API.Instance);
-		std::fprintf(stderr, "Unloading %s\n", e->API.Name);
-		FreeLibrary(e->Handle);
+		if (e->Handle)
+		{
+			std::fprintf(stderr, "Unloading %s\n", e->API.Name ? e->API.Name : "(module)");
+			FreeLibrary(e->Handle);
+		}
 	}
 }
 

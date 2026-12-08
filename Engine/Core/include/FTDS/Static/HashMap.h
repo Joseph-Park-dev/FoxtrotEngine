@@ -361,13 +361,13 @@ namespace Common
 			/// @brief Reallocates a power-of-two slot count.
 			/// @param newCap Requested minimum number of backing-storage slots.
 			/// @note Reallocation invalidates pointers, references, and iterators into the old storage.
-			void AllocateMem(size_t newCap) override
+			void ReAllocateMem(size_t newCap) override
 			{
 				const size_t cap = CeilPowerOfTwo(newCap);
 				if (cap < 1)
 					return;
 
-				FTDS::Array<Record<KEY, VALUE>*>::AllocateMem(cap);
+				FTDS::Array<Record<KEY, VALUE>*>::ReAllocateMem(cap);
 			}
 
 		private:

@@ -109,6 +109,17 @@ namespace Common
 			packs.erase(found);
 		}
 
+		void DetachStreamPacks(std::ifstream& ifs)
+		{
+			std::unordered_map<std::ifstream*, StreamPacks*>&		   packs = LoadPacks();
+			std::unordered_map<std::ifstream*, StreamPacks*>::iterator found = packs.find(&ifs);
+			if (found == packs.end())
+				return;
+
+			delete found->second;
+			packs.erase(found);
+		}
+
 		bool IsPackHeader(const Common::FTDS::String& line)
 		{
 			const bool hasCount = line.RFind("<") != -1 && line.RFind(">") != -1;
@@ -1313,5 +1324,27 @@ namespace Common
 		}
 
 		return any && str.Data();
+	}
+
+	void FileIOHelper::EndBufferedLoad(std::ifstream& ifs)
+	{
+		DetachStreamPacks(ifs);
+	}
+
+	void FileIOHelper::ReleaseAllBufferedLoads()
+	{
+		std::unordered_map<std::ifstream*, StreamPacks*>& packs = LoadPacks();
+		for (std::unordered_map<std::ifstream*, StreamPacks*>::iterator it = packs.begin(); it != packs.end(); ++it)
+			delete it->second;
+		packs.clear();
+	}
+
+	void FileIOHelper::ReleaseSaveBuffers()
+	{
+		mDataBuffer.clear();
+		mItemCounts.clear();
+		mCurrentDataPack.clear();
+		mDataPackIdent	= 0;
+		mItemIdent		= Common::FTDS::String(mDataPackIdent, '\t');
 	}
 } // namespace Common

@@ -20,7 +20,6 @@
 #include "IInputDevice.h"
 #include "Plugin/IPlugin.h"
 #include "Actor/IActor.h"
-#include "Actor/ActorGroup.h"
 #include "Component/IComponent.h"
 #include "ResourceSystem/FTResource.h"
 
@@ -41,8 +40,6 @@ namespace Core
 	using IPlugin		  = Common::IPlugin;
 	using IActor		  = Common::IActor;
 	using IComponent	  = Common::IComponent;
-	using ActorGroup	  = Common::ActorGroup;
-	using ActorGroupUtil  = Common::ActorGroupUtil;
 	using ActorState	  = Common::ActorState;
 	using FillMode		  = Graphics::FillMode;
 	using Viewtype		  = Graphics::Viewtype;

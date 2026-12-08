@@ -1,6 +1,7 @@
 #include "Renderer/D3D11Renderer.h"
 #include "ResourceSystem/Animation/FTSpineAnimation.h"
 
+#include "Debugging/DebugMemAlloc.h"
 #include <spine/spine.h>
 #include <wrl.h>
 #include <d3d11.h>

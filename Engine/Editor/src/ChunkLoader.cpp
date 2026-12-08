@@ -26,6 +26,7 @@
 #include "Plugin/PluginKey.h"
 #include "Plugin/IEditorResourceService.h"
 #include "Manager/PluginManager.h"
+#include "Manager/TagManager.h"
 #include "FileSystem/DLLPath.h"
 
 #include "Component/Animator.h"
@@ -122,7 +123,7 @@ namespace Editor
 	using Core::Actor;
 	/// @brief Initializes chunk-loading state and actor identifier tracking.
 	/// @note Initializes the :ChunkLoader base or delegates to its constructor.
-	ChunkLoader::ChunkLoader() : mCurrentChunkData(new Core::ChunkData)
+	ChunkLoader::ChunkLoader() : mCurrentChunkData(DBG_NEW Core::ChunkData)
 	{
 		HMODULE coreMod = GetModuleHandleA(Common::DLLPath::CORE_EDITOR);
 		assert(coreMod);
@@ -232,6 +233,7 @@ namespace Editor
 		Core::PluginManager::GetInstance()->InitializeComponents();
 		Core::PluginManager::GetInstance()->Setup();
 
+		Common::FileIOHelper::EndBufferedLoad(ifs);
 		Unlock();
 	}
 
@@ -415,9 +417,18 @@ namespace Editor
 namespace Editor
 {
 	/// @brief Pauses game updates while chunk state is being changed.
-	void ChunkLoader::Lock() { mCurrentChunkData->IsLoading = true; }
+	void ChunkLoader::Lock()
+	{
+		Core::NotifyChunkLoadLocked();
+		mCurrentChunkData->IsLoading = true;
+	}
+
 	/// @brief Resumes game updates after chunk processing completes.
-	void ChunkLoader::Unlock() { mCurrentChunkData->IsLoading = false; }
+	void ChunkLoader::Unlock()
+	{
+		mCurrentChunkData->IsLoading = false;
+		Core::NotifyChunkLoadUnlocked();
+	}
 	/// @brief Creates a temporary copy of a chunk so the source remains available during loading.
 	/// @param out Receives the operation's output.
 	/// @param path Filesystem path of the resource or project.
@@ -430,6 +441,7 @@ namespace Editor
 	{
 		Common::FileIOHelper::BeginDataPackSave(out, Core::ChunkKey::CHUNK_DATA);
 		Common::FileIOHelper::SaveInt(out, Core::ChunkKey::ACTOR_COUNT, mCurrentChunkData->MaxActorID);
+		Core::TagManager::GetInstance()->SaveProperties(out);
 		Common::FileIOHelper::EndDataPackSave(out, Core::ChunkKey::CHUNK_DATA);
 	}
 	/// @brief Reads chunk-specific scene metadata from the input stream.
@@ -437,6 +449,8 @@ namespace Editor
 	void ChunkLoader::LoadChunkData(std::ifstream& in)
 	{
 		Common::FileIOHelper::BeginDataPackLoad(in, Core::ChunkKey::CHUNK_DATA);
-		Common::FileIOHelper::LoadInt(in, mCurrentChunkData->MaxActorID);
+		Common::FileIOHelper::LoadInt(in, Core::ChunkKey::ACTOR_COUNT, mCurrentChunkData->MaxActorID);
+		// Keyed pack load; TryLoadProperties peeks the file stream and skips registry inside buffered Chunk Data.
+		Core::TagManager::GetInstance()->LoadProperties(in);
 	}
 } // namespace Editor

@@ -17,6 +17,7 @@
 #include "FileSystem/ChunkLoader.h"
 #include "FileSystem/FileTypes.h"
 #include "Manager/SceneManager.h"
+#include "Manager/TagManager.h"
 #include "Manager/ResourceManager.h"
 #include "Manager/EventManager.h"
 #include "Manager/DirectoryHelper.h"
@@ -62,16 +63,18 @@ namespace Core
 			SceneManager::GetInstance()->ChunkList()->PushBack(chunkTitle);
 		}
 		DirectoryHelper::GetInstance()->SetProjectPath(std::filesystem::absolute("./").string().c_str());
+		Common::FileIOHelper::EndBufferedLoad(ifs);
 	}
 
 	/// @brief Initializes the services and state required before this object's runtime lifecycle begins.
 	/// @return True if the operation succeeds or the tested condition holds; otherwise false.
 	bool FTCore::Initialize()
 	{
+		mEngineShutDown = false;
 		LoadGameData();
 
         if (!SceneManager::GetInstance()->GetCurrentScene())
-            SceneManager::GetInstance()->Initialize(new Scene);
+            SceneManager::GetInstance()->Initialize(DBG_NEW Scene);
 
 		return true;
 	}
@@ -161,6 +164,7 @@ namespace Core
 		: mGameDataPath(DBG_NEW Common::FTDS::String("./"))
 		, mIsRunning(true)
 		, mIsUpdating(true)
+		, mEngineShutDown(false)
 	{
 		mGameDataPath->Append(GameData::TITLE);
 		mGameDataPath->Append(Common::FileTypes::GDPACK);
@@ -175,17 +179,42 @@ namespace Core
 	/// @brief Releases runtime services and resources during engine shutdown.
 	void FTCore::ShutDown()
 	{
-		if (auto scene = SceneManager::GetInstance()->GetCurrentScene()) scene->DeleteAll();
-		SceneManager::GetInstance()->Destroy();
-		ResourceManager::GetInstance()->Destroy();
-		EventManager::GetInstance()->Destroy();
-		ChunkLoader::GetInstance()->Destroy();
-		Timer::Destroy();
-		DirectoryHelper::Destroy();
+		if (mEngineShutDown)
+			return;
+		mEngineShutDown = true;
 
-		PluginManager::GetInstance()->ShutDown();
-		PluginManager::GetInstance()->Destroy();
+		auto destroySingleton = [](auto destroyFn) {
+			try
+			{
+				destroyFn();
+			}
+			catch (...)
+			{
+			}
+		};
+
+		try
+		{
+			if (auto scene = SceneManager::GetInstance()->GetCurrentScene())
+				scene->DeleteAll();
+		}
+		catch (...)
+		{
+		}
+
+		destroySingleton([] { SceneManager::Destroy(); });
+		destroySingleton([] { ResourceManager::Destroy(); });
+		destroySingleton([] { EventManager::Destroy(); });
+		destroySingleton([] { ChunkLoader::Destroy(); });
+		destroySingleton([] { TagManager::Destroy(); });
+		destroySingleton([] { Timer::Destroy(); });
+		destroySingleton([] { DirectoryHelper::Destroy(); });
+
+		PluginManager::TearDownRegistry();
 		FtDestroyAllNativeWindows();
+
+		Common::FileIOHelper::ReleaseAllBufferedLoads();
+		Common::FileIOHelper::ReleaseSaveBuffers();
 	}
 } // namespace Core
 

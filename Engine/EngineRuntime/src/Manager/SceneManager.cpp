@@ -74,7 +74,11 @@ namespace Core
 	/// @param scene Scene managed or processed by the operation.
 	void SceneManager::Initialize(Scene* scene)
 	{
-		mCurrentScene = scene;
+		if (scene && scene != mCurrentScene)
+		{
+			delete mCurrentScene;
+			mCurrentScene = scene;
+		}
 		if (mChunkList && !mChunkList->IsEmpty()) SwitchScene(0);
 	}
 

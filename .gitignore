@@ -464,6 +464,7 @@ FodyWeavers.xsd
 # End of https://www.toptal.com/developers/gitignore/api/vcpkg,c++,visualstudio,visualstudiocode
 
 # Centralized Visual Studio output and local migration logs
+/Builds/
 /build/
 
 /docs/

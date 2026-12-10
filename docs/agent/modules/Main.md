@@ -17,7 +17,7 @@ Process entry, **only** loader of engine DLLs (`ModuleHost`), validates module A
 
 ## Init order (agent)
 
-1. Core → 2. EngineRuntime → 3. FoxtrotD3D11 → 4. Game.dll → 5. Editor (editor config) → Runtime runs loop.
+1. Core → 2. EngineRuntime → 3. FoxtrotDX11 → 4. Game.dll → 5. Editor (editor config) → Runtime runs loop.
 
 Shutdown reverses; destroy actors/scenes before unloading implementation DLLs. See ARCHITECTURE bootstrap §.
 

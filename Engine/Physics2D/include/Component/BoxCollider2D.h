@@ -14,7 +14,7 @@
 #include "Component/Collider2D.h"
 
 #ifdef FOXTROT_EDITOR
-namespace D3D11
+namespace DX11
 {
 	class FTRectangle;
 }
@@ -52,7 +52,7 @@ namespace Physics2D
 	public:
 		void Initialize() override;
 		void Setup() override;
-		void Render(Graphics::IRenderer* renderer, Graphics::ICamera* camInst) override;
+		void Render(Renderer::IRenderer* renderer, Renderer::ICamera* camInst) override;
 
 	public:
 		explicit BoxCollider2D(Common::IActor* owner);
@@ -83,10 +83,10 @@ namespace Physics2D
 #ifdef FOXTROT_EDITOR
 	public:
 		void EditorUpdate(float deltaTime) override;
-		void EditorRender(Graphics::IRenderer* renderer, Graphics::ICamera* camInst) override;
+		void EditorRender(Renderer::IRenderer* renderer, Renderer::ICamera* camInst) override;
 		void EditorUIUpdate() override;
 
-		void UpdateDebugShapes(Math::FTVector3 pos, Math::FTVector3 rot, Math::FTVector3 scale, Graphics::ICamera* cameraInst);
+		void UpdateDebugShapes(Math::FTVector3 pos, Math::FTVector3 rot, Math::FTVector3 scale, Renderer::ICamera* cameraInst);
 
 	private:
 		void ToggleDebugShape() override;
@@ -95,12 +95,12 @@ namespace Physics2D
 		/// <summary>
 		/// Creates the debug rectangle on the device, then places it for the camera about to draw it.
 		/// </summary>
-		void SyncDebugRect(Graphics::IRenderer* renderer, Graphics::ICamera* camInst);
+		void SyncDebugRect(Renderer::IRenderer* renderer, Renderer::ICamera* camInst);
 
 		/// <summary>
 		/// Editor viewport rectangle for this box. DebugShapes owns and deletes it after AddShape.
 		/// </summary>
-		D3D11::FTRectangle* mDebugRect;
+		DX11::FTRectangle* mDebugRect;
 		/// <summary>
 		/// Set when GPU setup for the debug rectangle fails, so the editor does not retry every frame.
 		/// </summary>

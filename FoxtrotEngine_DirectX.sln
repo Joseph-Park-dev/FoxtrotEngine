@@ -1,20 +1,22 @@
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 18
-VisualStudioVersion = 18.10.12224.181 stable
+VisualStudioVersion = 18.10.12224.181
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Core", "Engine\Core\Core.vcxproj", "{CCE9835E-F788-4B51-930B-D7805AC1E2A0}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Math", "Engine\Math\Math.vcxproj", "{05F1CDE6-51BE-4EC3-898E-D9D15811ED7F}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Graphics", "Engine\Graphics\Graphics.vcxproj", "{4C184CBA-DFAC-4DE3-897C-E909687C16DD}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Renderer", "Engine\Renderer\Renderer.vcxproj", "{4C184CBA-DFAC-4DE3-897C-E909687C16DD}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "InputSystem", "Engine\InputSystem\InputSystem.vcxproj", "{F72FB9A9-0E80-40AC-A8DD-1A9649F2E51C}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "WinInputSystem", "Engine\WinInputSystem\WinInputSystem.vcxproj", "{F1E2D3C4-B5A6-7890-1234-567890ABCDEF}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Audio", "Engine\Audio\Audio.vcxproj", "{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}"
+EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "GenericData", "Engine\GenericData\GenericData.vcxproj", "{895C9AF5-F0D9-403D-AF4F-5FFE5E4FFD94}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "EngineRuntime", "Engine\EngineRuntime\EngineRuntime.vcxproj", "{B9E4C0BB-30E3-4D40-A0ED-46084649AE62}"
-EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "D3D11", "Engine\D3D11\D3D11.vcxproj", "{95944B49-BE89-43DF-BD3F-03D01FA7C284}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "DX11Renderer", "Engine\DX11Renderer\DX11Renderer.vcxproj", "{95944B49-BE89-43DF-BD3F-03D01FA7C284}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Editor", "Engine\Editor\Editor.vcxproj", "{30273513-C587-4640-9315-8D7CADE6534A}"
 EndProject
@@ -88,6 +90,26 @@ Global
 		{F72FB9A9-0E80-40AC-A8DD-1A9649F2E51C}.Release|x64.Build.0 = Release|x64
 		{F72FB9A9-0E80-40AC-A8DD-1A9649F2E51C}.Release|x86.ActiveCfg = Release|Win32
 		{F72FB9A9-0E80-40AC-A8DD-1A9649F2E51C}.Release|x86.Build.0 = Release|Win32
+		{F1E2D3C4-B5A6-7890-1234-567890ABCDEF}.Debug|x64.ActiveCfg = Debug|x64
+		{F1E2D3C4-B5A6-7890-1234-567890ABCDEF}.Debug|x64.Build.0 = Debug|x64
+		{F1E2D3C4-B5A6-7890-1234-567890ABCDEF}.Debug|x86.ActiveCfg = Debug|Win32
+		{F1E2D3C4-B5A6-7890-1234-567890ABCDEF}.Debug|x86.Build.0 = Debug|Win32
+		{F1E2D3C4-B5A6-7890-1234-567890ABCDEF}.Foxtrot_Editor_Debug|x64.ActiveCfg = Foxtrot_Editor_Debug|x64
+		{F1E2D3C4-B5A6-7890-1234-567890ABCDEF}.Foxtrot_Editor_Debug|x64.Build.0 = Foxtrot_Editor_Debug|x64
+		{F1E2D3C4-B5A6-7890-1234-567890ABCDEF}.Foxtrot_Editor_Debug|x86.ActiveCfg = Foxtrot_Editor_Debug|Win32
+		{F1E2D3C4-B5A6-7890-1234-567890ABCDEF}.Foxtrot_Editor_Debug|x86.Build.0 = Foxtrot_Editor_Debug|Win32
+		{F1E2D3C4-B5A6-7890-1234-567890ABCDEF}.Release|x64.ActiveCfg = Release|x64
+		{F1E2D3C4-B5A6-7890-1234-567890ABCDEF}.Release|x64.Build.0 = Release|x64
+		{F1E2D3C4-B5A6-7890-1234-567890ABCDEF}.Release|x86.ActiveCfg = Release|Win32
+		{F1E2D3C4-B5A6-7890-1234-567890ABCDEF}.Release|x86.Build.0 = Release|Win32
+		{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}.Debug|x64.ActiveCfg = Debug|x64
+		{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}.Debug|x64.Build.0 = Debug|x64
+		{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}.Debug|x86.ActiveCfg = Debug|x64
+		{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}.Foxtrot_Editor_Debug|x64.ActiveCfg = Foxtrot_Editor_Debug|x64
+		{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}.Foxtrot_Editor_Debug|x64.Build.0 = Foxtrot_Editor_Debug|x64
+		{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}.Foxtrot_Editor_Debug|x86.ActiveCfg = Foxtrot_Editor_Debug|x64
+		{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}.Release|x64.ActiveCfg = Debug|x64
+		{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}.Release|x86.ActiveCfg = Debug|x64
 		{895C9AF5-F0D9-403D-AF4F-5FFE5E4FFD94}.Debug|x64.ActiveCfg = Debug|x64
 		{895C9AF5-F0D9-403D-AF4F-5FFE5E4FFD94}.Debug|x64.Build.0 = Debug|x64
 		{895C9AF5-F0D9-403D-AF4F-5FFE5E4FFD94}.Debug|x86.ActiveCfg = Debug|Win32
@@ -100,18 +122,6 @@ Global
 		{895C9AF5-F0D9-403D-AF4F-5FFE5E4FFD94}.Release|x64.Build.0 = Release|x64
 		{895C9AF5-F0D9-403D-AF4F-5FFE5E4FFD94}.Release|x86.ActiveCfg = Release|Win32
 		{895C9AF5-F0D9-403D-AF4F-5FFE5E4FFD94}.Release|x86.Build.0 = Release|Win32
-		{B9E4C0BB-30E3-4D40-A0ED-46084649AE62}.Debug|x64.ActiveCfg = Debug|x64
-		{B9E4C0BB-30E3-4D40-A0ED-46084649AE62}.Debug|x64.Build.0 = Debug|x64
-		{B9E4C0BB-30E3-4D40-A0ED-46084649AE62}.Debug|x86.ActiveCfg = Debug|Win32
-		{B9E4C0BB-30E3-4D40-A0ED-46084649AE62}.Debug|x86.Build.0 = Debug|Win32
-		{B9E4C0BB-30E3-4D40-A0ED-46084649AE62}.Foxtrot_Editor_Debug|x64.ActiveCfg = Foxtrot_Editor_Debug|x64
-		{B9E4C0BB-30E3-4D40-A0ED-46084649AE62}.Foxtrot_Editor_Debug|x64.Build.0 = Foxtrot_Editor_Debug|x64
-		{B9E4C0BB-30E3-4D40-A0ED-46084649AE62}.Foxtrot_Editor_Debug|x86.ActiveCfg = Foxtrot_Editor_Debug|Win32
-		{B9E4C0BB-30E3-4D40-A0ED-46084649AE62}.Foxtrot_Editor_Debug|x86.Build.0 = Foxtrot_Editor_Debug|Win32
-		{B9E4C0BB-30E3-4D40-A0ED-46084649AE62}.Release|x64.ActiveCfg = Release|x64
-		{B9E4C0BB-30E3-4D40-A0ED-46084649AE62}.Release|x64.Build.0 = Release|x64
-		{B9E4C0BB-30E3-4D40-A0ED-46084649AE62}.Release|x86.ActiveCfg = Release|Win32
-		{B9E4C0BB-30E3-4D40-A0ED-46084649AE62}.Release|x86.Build.0 = Release|Win32
 		{95944B49-BE89-43DF-BD3F-03D01FA7C284}.Debug|x64.ActiveCfg = Debug|x64
 		{95944B49-BE89-43DF-BD3F-03D01FA7C284}.Debug|x64.Build.0 = Debug|x64
 		{95944B49-BE89-43DF-BD3F-03D01FA7C284}.Debug|x86.ActiveCfg = Debug|Win32
@@ -207,5 +217,11 @@ Global
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {03B69C2E-D589-49EB-8182-43BDFAC0B09C}
+	EndGlobalSection
+	GlobalSection(SharedMSBuildProjectFiles) = preSolution
+		Engine\Core\RuntimeSources.vcxitems*{cce9835e-f788-4b51-930b-d7805ac1e2a0}*SharedItemsImports = 4
 	EndGlobalSection
 EndGlobal

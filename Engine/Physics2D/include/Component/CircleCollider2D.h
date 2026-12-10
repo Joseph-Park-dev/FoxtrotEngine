@@ -56,7 +56,7 @@ namespace Physics2D
 #ifdef FOXTROT_EDITOR
 	public:
 		void EditorUpdate(float deltaTime) override;
-		void EditorRender(Graphics::IRenderer* renderer, Graphics::ICamera* camInst) override;
+		void EditorRender(Renderer::IRenderer* renderer, Renderer::ICamera* camInst) override;
 		void EditorUIUpdate() override;
 #endif
 	};

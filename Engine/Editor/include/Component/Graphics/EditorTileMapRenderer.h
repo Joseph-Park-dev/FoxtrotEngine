@@ -17,7 +17,7 @@
 namespace Editor
 {
 	class EditorTileMapRenderer :
-		public IEditorComponent<D3D11::TileMapRenderer>
+		public IEditorComponent<DX11::TileMapRenderer>
 	{
 
 	};

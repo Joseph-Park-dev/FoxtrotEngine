@@ -10,27 +10,52 @@
 </ItemGroup>
 <PropertyGroup Label="Globals"><ProjectGuid>{895c9af5-f0d9-403d-af4f-5ffe5e4ffd94}</ProjectGuid><RootNamespace>GenericData</RootNamespace><WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion></PropertyGroup>
 <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props"/>
-<PropertyGroup Label="Configuration"><ConfigurationType>StaticLibrary</ConfigurationType><PlatformToolset>v145</PlatformToolset><CharacterSet>Unicode</CharacterSet></PropertyGroup>
+<PropertyGroup Label="Configuration"><ConfigurationType>DynamicLibrary</ConfigurationType><PlatformToolset>v145</PlatformToolset><CharacterSet>Unicode</CharacterSet></PropertyGroup>
 <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props"/>
 <PropertyGroup><TargetName>GenericData</TargetName></PropertyGroup>
 <ItemDefinitionGroup><ClCompile>
-<AdditionalIncludeDirectories>$(SolutionDir)Engine\EngineRuntime\include;$(SolutionDir)Engine\Core\include;$(SolutionDir)Engine\Core\include\ResourceSystem;$(SolutionDir)Engine\Core\include\Debugging;$(SolutionDir)Engine\Math\include;$(SolutionDir)Engine\Graphics\include;$(SolutionDir)Engine\InputSystem\include;$(SolutionDir)Engine\GenericData\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-<PreprocessorDefinitions>MATH_STATIC;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+<AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)include;$(SolutionDir)Engine\Core\include;$(SolutionDir)Engine\Core\include\ResourceSystem;$(SolutionDir)Engine\Core\include\Debugging;$(SolutionDir)Engine\Math\include;$(SolutionDir)Engine\Renderer\include;$(SolutionDir)Engine\InputSystem\include;$(SolutionDir)Engine\GenericData\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+<PreprocessorDefinitions>GENERICDATA_EXPORTS;MATH_STATIC;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+<PrecompiledHeader>Use</PrecompiledHeader>
+<PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
 </ClCompile>
-<Link><AdditionalDependencies>;%(AdditionalDependencies)</AdditionalDependencies><SubSystem>Console</SubSystem></Link></ItemDefinitionGroup>
+<Link>
+<ModuleDefinitionFile>$(ProjectDir)Module.def</ModuleDefinitionFile>
+<AdditionalDependencies>Math.lib;Core.lib;%(AdditionalDependencies)</AdditionalDependencies>
+<SubSystem>Console</SubSystem>
+<GenerateDebugInformation>true</GenerateDebugInformation>
+<ProgramDatabaseFile>$(OutDir)$(TargetName).pdb</ProgramDatabaseFile>
+<ImportLibrary>$(OutDir)$(TargetName).lib</ImportLibrary>
+</Link></ItemDefinitionGroup>
 <ItemGroup>
+<ClCompile Include="dllmain.cpp"/>
 <ClCompile Include="src\FTCSV.cpp"/>
 <ClCompile Include="src\FTJSON.cpp"/>
 <ClCompile Include="src\FTText.cpp"/>
+<ClCompile Include="src\GenericData\ResourceManager.cpp"/>
+<ClCompile Include="src\GenericDataChunkRouting.cpp"/>
+<ClCompile Include="src\Plugin\GenericData.cpp"/>
+<ClCompile Include="src\Plugin\Module.cpp"/>
+<ClCompile Include="pch.cpp">
+<PrecompiledHeader>Create</PrecompiledHeader>
+</ClCompile>
+<ClInclude Include="include\GenericData\GenericDataChunkRouting.h"/>
+<ClInclude Include="include\GenericData\ResourceAccess.h"/>
+<ClInclude Include="include\GenericData\ResourceManager.h"/>
+<ClInclude Include="include\Plugin\GenericDataExports.h"/>
+<ClInclude Include="include\Plugin\GenericDataPlugin.h"/>
 <ClInclude Include="include\FTCSV.h"/>
 <ClInclude Include="include\FTJSON.h"/>
 <ClInclude Include="include\FTText.h"/>
 <ClInclude Include="include\ResourceSystem\GenericData\FTCSV.h"/>
 <ClInclude Include="include\ResourceSystem\GenericData\FTJSON.h"/>
 <ClInclude Include="include\ResourceSystem\GenericData\FTText.h"/>
+<ClInclude Include="framework.h"/>
+<ClInclude Include="pch.h"/>
 </ItemGroup>
 <ItemGroup>
-<ProjectReference Include="..\Core\Core.vcxproj"><Project>{cce9835e-f788-4b51-930b-d7805ac1e2a0}</Project><LinkLibraryDependencies>false</LinkLibraryDependencies></ProjectReference>
+<ProjectReference Include="..\Math\Math.vcxproj"><Project>{05f1cde6-51be-4ec3-898e-d9d15811ed7f}</Project></ProjectReference>
+<ProjectReference Include="..\Core\Core.vcxproj"><Project>{cce9835e-f788-4b51-930b-d7805ac1e2a0}</Project></ProjectReference>
 </ItemGroup>
 <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets"/>
 </Project>

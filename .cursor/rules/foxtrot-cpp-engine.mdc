@@ -11,9 +11,9 @@ FoxtrotEngine is a Windows-only, DirectX 11, component-based 2D game engine (C++
 
 - `Engine/Common` — shared interfaces, FTDS data structures, base types
 - `Engine/Core` — actors, scenes, managers, chunk I/O, game loop
-- `Engine/D3D11` — DirectX 11 renderer and graphics components
+- `Engine/DX11Renderer` — DirectX 11 renderer and graphics components
 - `Engine/Editor` — ImGui editor (Command pattern for undo/redo)
-- `Engine/Graphics` — renderer/resource abstractions (interfaces)
+- `Engine/Renderer` — renderer/resource abstractions (interfaces)
 - `Engine/Math`, `Engine/InputSystem`, `Engine/GenericData` — supporting libs
 
 ### Each projects, except for Editor will build .dll

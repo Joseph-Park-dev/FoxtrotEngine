@@ -120,12 +120,12 @@ namespace Sound
 	class SoundEditorResourceService final : public Core::IEditorResourceService
 	{
 	public:
-		bool LoadDefaultResources(const char*, Graphics::IRenderer*) noexcept override
+		bool LoadDefaultResources(const char*, Renderer::IRenderer*) noexcept override
 		{
 			return true;
 		}
 
-		bool LoadAllResourcesInAsset(const char* assetDirectory, Graphics::IRenderer*) noexcept override
+		bool LoadAllResourcesInAsset(const char* assetDirectory, Renderer::IRenderer*) noexcept override
 		{
 			if (!assetDirectory || !*assetDirectory)
 				return false;
@@ -321,7 +321,19 @@ namespace Sound
 	void SoundPlugin::ShutDown()
 	{
 		StopEngine();
+		delete mEngine;
+		mEngine = nullptr;
 		ResourceManager::Destroy();
+		if (mRegisteredComps)
+		{
+			mRegisteredComps->Clear();
+			delete mRegisteredComps;
+			mRegisteredComps = nullptr;
+		}
+#ifdef FOXTROT_EDITOR
+		delete mEditorResources;
+		mEditorResources = nullptr;
+#endif
 	}
 
 	SoundPlugin::SoundPlugin(const char* name)
@@ -339,16 +351,7 @@ namespace Sound
 
 	SoundPlugin::~SoundPlugin()
 	{
-		StopEngine();
-		delete mEngine;
-		mEngine = nullptr;
-		ResourceManager::Destroy();
-#ifdef FOXTROT_EDITOR
-		delete mEditorResources;
-		mEditorResources = nullptr;
-#endif
-		delete mRegisteredComps;
-		mRegisteredComps = nullptr;
+		ShutDown();
 		if (mInstance == this)
 			mInstance = nullptr;
 	}

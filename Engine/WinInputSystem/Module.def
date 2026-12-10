@@ -1,0 +1,3 @@
+EXPORTS
+    CreateDX11InputDevice
+    GetInputSysFactory

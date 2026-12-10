@@ -1,5 +1,5 @@
 #pragma once
-namespace D3D11
+namespace DX11
 {
 	struct FontKerning
 	{
@@ -7,4 +7,4 @@ namespace D3D11
 		int	  secondid; // the second character
 		float amount;	// the amount to add/subtract to second characters x
 	};
-} // namespace D3D11
+} // namespace DX11

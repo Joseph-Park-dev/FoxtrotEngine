@@ -25,7 +25,7 @@
 #include "CommandHistory.h"
 #include "Plugin/IEditorResourceService.h"
 
-namespace Graphics
+namespace Renderer
 {
 	class IWindow;
 	class IRenderer;
@@ -37,12 +37,12 @@ namespace InputSystem
 	class IInputDevice;
 }
 
-namespace D3D11
+namespace DX11
 {
-	class D3D11Window;
-	class D3D11InputDevice;
+	class DX11Window;
+	class DX11InputDevice;
 	class ViewportRenderer;
-} // namespace D3D11
+} // namespace DX11
 
 namespace Editor
 {
@@ -81,10 +81,10 @@ namespace Editor
 	public:
 		/// @brief Initializes the services and state required before this object's runtime lifecycle begins.
 		/// @param renderer Renderer providing the graphics device and current render state.
-		void Initialize(Graphics::IRenderer* renderer);
+		void Initialize(Renderer::IRenderer* renderer);
         /// @brief Updates the viewport renderer used by subsequent operations.
         /// @param viewport Replacement viewport renderer.
-        void SetViewportRenderer(D3D11::ViewportRenderer* viewport) { mViewport = viewport; }
+        void SetViewportRenderer(DX11::ViewportRenderer* viewport) { mViewport = viewport; }
 		/// @brief Advances frame-dependent state using the current time step.
 		/// @param deltaTime Elapsed frame time in seconds.
 		/// @param editorWin Editor window receiving the UI or rendering output.
@@ -94,10 +94,10 @@ namespace Editor
 		/// @param editorCam Camera used for editor navigation.
 		void Update(
 			float deltaTime, 
-			Graphics::IWindow* editorWin, 
+			Renderer::IWindow* editorWin, 
 			InputSystem::IInputDevice* input, 
-			Graphics::IRenderer* renderer,
-			Graphics::ICamera* gameCam, 
+			Renderer::IRenderer* renderer,
+			Renderer::ICamera* gameCam, 
 			Editor::EditorCamera* editorCam);
 		/// @brief Submits this object's graphics work for the current frame.
 		void Render();
@@ -243,11 +243,16 @@ namespace Editor
 		FileMenuEvents mFileMenuEvent;
 		bool		   mPluginManagerOpen;
 		Common::FTDS::String mPluginStatus;
+		bool				 mGameDllCommandPathsReady;
+		wchar_t				 mGameDllCommandDir[MAX_PATH]{};
+		wchar_t				 mGameDllRequestPath[MAX_PATH]{};
+		wchar_t				 mGameDllAckTmpPath[MAX_PATH]{};
+		wchar_t				 mGameDllAckPath[MAX_PATH]{};
 		/// @brief Absolute path of the .vcxproj in the opened project root.
 		Common::FTDS::String mVisualStudioProject;
 		Common::FTDS::DynamicArray<EditorPluginModule*>* mEditorPlugins;
 
-		D3D11::ViewportRenderer* mViewport;
+		DX11::ViewportRenderer* mViewport;
 
 		Core::IRenderer*										   mRenderer;
 		Common::FTDS::DynamicArray<Core::IEditorResourceService*>* mResService;
@@ -262,9 +267,9 @@ namespace Editor
 		/// @param input Input state for the current frame.
 		/// @param renderer Renderer providing the graphics device and current render state.
 		void DisplayViewport(
-			Graphics::IWindow*		   editorWin,
+			Renderer::IWindow*		   editorWin,
 			InputSystem::IInputDevice* input,
-			Graphics::IRenderer*	   renderer,
+			Renderer::IRenderer*	   renderer,
 			Editor::EditorCamera*	   editorCam);
 
 		// Displays current frame rate.
@@ -313,6 +318,9 @@ namespace Editor
 		bool UnloadPlugin(const char* moduleName);
 		/// @brief Unloads or reloads Game.dll when a build script writes a request file.
 		void PollGameDllCommand();
+		/// @brief Fills cached temp paths for game-dll.req polling (once per editor session).
+		/// @return True when request/ack paths are usable.
+		bool EnsureGameDllCommandPaths();
 		/// @brief Clears the open scene and loads the current .chunk again.
 		/// @return True when a chunk path was loaded.
 		bool ReloadCurrentChunk();

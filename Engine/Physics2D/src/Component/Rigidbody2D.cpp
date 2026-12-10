@@ -156,7 +156,7 @@ namespace Physics2D
 		GetOwner()->GetTransform()->SetWorldRotation(updatedRot);
 	}
 
-	void Rigidbody2D::Render(Graphics::IRenderer* renderer, Graphics::ICamera* camInst)
+	void Rigidbody2D::Render(Renderer::IRenderer* renderer, Renderer::ICamera* camInst)
 	{
 		(void)renderer;
 		(void)camInst;
@@ -324,7 +324,7 @@ void Rigidbody2D::PrepareForSimulation()
 		(void)deltaTime;
 	}
 
-	void Rigidbody2D::EditorRender(Graphics::IRenderer* renderer, Graphics::ICamera* camInst)
+	void Rigidbody2D::EditorRender(Renderer::IRenderer* renderer, Renderer::ICamera* camInst)
 	{
 		(void)renderer;
 		(void)camInst;

@@ -14,20 +14,22 @@
 #include "Renderer/ICamera.h"
 #include "Renderer/CameraData.h"
 #include "Core/InterfaceAliases.h"
+#include "FTDS/Dynamic/DynamicArray.h"
+#include "FTDS/Static/FTString.h"
 
 #define IMGUI_DEFINE_MATH_OPERATORS
 #include <imgui.h>
 
 
-namespace D3D11
+namespace DX11
 {
 	class FTRectangle;
-} // namespace D3D11
+} // namespace DX11
 
 namespace Editor
 {
 	class EditorCamera :
-		public Graphics::ICamera
+		public Renderer::ICamera
 	{
 	public:
 		//////////////////////////////////////////
@@ -67,7 +69,7 @@ namespace Editor
 	public:
 		/// @brief Exposes the stored payload for consumers of this resource or container.
 		/// @return Borrowed access to the data.
-		virtual D3D11::CameraData* Data();
+		virtual DX11::CameraData* Data();
 
 		//////////////////////////////////////////
 		////// Transform Properties //////////////
@@ -120,7 +122,7 @@ namespace Editor
 
 		/// @brief Returns the debug rect used by this editor camera.
 		/// @return Borrowed access to the debug rect.
-		D3D11::FTRectangle* GetDebugRect();
+		DX11::FTRectangle* GetDebugRect();
 
 		/// @brief Updates the position used by subsequent operations.
 		/// @param pos Replacement position.
@@ -165,13 +167,16 @@ namespace Editor
 		void InitializePixelsPerUnit(unsigned int pixels, float units) override;
 
 	private:
-		D3D11::CameraData* mData;
+		DX11::CameraData* mData;
 
 		bool  mPanKeyPressed;
 		float mPanValModSpeed;
 		float mZoomValModSpeed;
 
-		D3D11::FTRectangle* mDebugRect;
+		DX11::FTRectangle* mDebugRect;
+
+		// Reused each frame for target-actor combo; Clear() runs FTString teardown (not ~Array alone).
+		Common::FTDS::DynamicArray<Common::FTDS::String> mTargetActorComboNames;
 
 		ImVec2 mMiddleMouseClickedPos;
 		ImVec2 mMiddleMouseClickedRot;

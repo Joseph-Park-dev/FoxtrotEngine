@@ -30,7 +30,7 @@
 namespace Editor
 {
 	using namespace Core;
-	using namespace D3D11;
+	using namespace DX11;
 	using namespace Math;
 
 	constexpr float LOOKAT_MODSPEED = 0.01f;
@@ -79,11 +79,14 @@ namespace Editor
 	/// @param gameCam Camera used to render the game scene.
 	void EditorCamera::DisplayGameCameraMenu(Core::ICamera* gameCam)
 	{
+		if (!gameCam)
+			return;
+
 		ImVec2 area = ImVec2(ImGui::GetContentRegionAvail().x, 150.f);
 		ImGui::BeginChild("Game Camera", area);
 		ImGui::SeparatorText("Game Camera");
 
-		D3D11::CameraData* gameData = static_cast<D3D11::Camera*>(gameCam)->Data();
+		DX11::CameraData* gameData = static_cast<DX11::Camera*>(gameCam)->Data();
 		CommandHistory::GetInstance()->UpdateVector3Value("Look-At Position", gameData->Position, LOOKAT_MODSPEED);
 
 		/*float yaw	= mYaw;
@@ -103,18 +106,21 @@ namespace Editor
 		EditorScene* editorScene = scene ? static_cast<EditorScene*>(scene) : nullptr;
 		Common::FTDS::DynamicArray<Core::IActor*>* editorElems = editorScene ? editorScene->Actors() : nullptr;
 		const size_t actorCount = editorElems ? editorElems->GetSize() : 0;
-		Common::FTDS::String* actorNames = DBG_NEW Common::FTDS::String[actorCount + 1];
-		actorNames[0].Assign("None");
+		mTargetActorComboNames.Clear();
 
-		size_t listed = 0;
+		Common::FTDS::String noneLabel;
+		noneLabel.Assign("None");
+		mTargetActorComboNames.PushBack(noneLabel);
+
 		for (size_t i = 0; i < actorCount; ++i)
 		{
 			Core::IActor* actor = editorElems->At(i);
 			if (!actor)
 				continue;
 
-			++listed;
-			actorNames[listed].Assign(actor->GetName());
+			Common::FTDS::String actorLabel;
+			actorLabel.Assign(actor->GetName());
+			mTargetActorComboNames.PushBack(actorLabel);
 		}
 
 		Common::FTDS::String preview;
@@ -128,11 +134,12 @@ namespace Editor
 				gameCam->SetTargetActor(nullptr);
 		}
 
-		if (ImGui::BeginCombo(Graphics::ChunkKey::TARGET_ACTOR, preview.C_Str()))
+		if (ImGui::BeginCombo(Renderer::ChunkKey::TARGET_ACTOR, preview.C_Str()))
 		{
-			for (size_t i = 0; i < listed + 1; ++i)
+			const size_t nameCount = mTargetActorComboNames.GetSize();
+			for (size_t i = 0; i < nameCount; ++i)
 			{
-				const char* label = actorNames[i].C_Str();
+				const char* label = mTargetActorComboNames.At(i).C_Str();
 				if (!label)
 					continue;
 
@@ -142,13 +149,12 @@ namespace Editor
 					if (i == 0 || !editorScene)
 						gameCam->SetTargetActor(nullptr);
 					else
-						gameCam->SetTargetActor(editorScene->FindActor(actorNames[i], nullptr));
+						gameCam->SetTargetActor(editorScene->FindActor(mTargetActorComboNames.At(i), nullptr));
 				}
 				ImGui::PopID();
 			}
 			ImGui::EndCombo();
 		}
-		delete[] actorNames;
 
 		CommandHistory::GetInstance()->UpdateVector3Value("Offset from target", gameData->Offset, LOOKAT_MODSPEED);
 		CommandHistory::GetInstance()->UpdateFloatValue("Zoom", gameCam->ZoomFactor());
@@ -187,7 +193,7 @@ namespace Editor
 
 	/// @brief Exposes the stored payload for consumers of this resource or container.
 	/// @return Borrowed access to the data.
-	D3D11::CameraData* EditorCamera::Data()
+	DX11::CameraData* EditorCamera::Data()
 	{
 		return mData;
 	}
@@ -278,7 +284,7 @@ namespace Editor
 
 	/// @brief Returns the debug rect used by this editor camera.
 	/// @return Borrowed access to the debug rect.
-	D3D11::FTRectangle* EditorCamera::GetDebugRect()
+	DX11::FTRectangle* EditorCamera::GetDebugRect()
 	{
 		return mDebugRect;
 	}
@@ -296,7 +302,8 @@ namespace Editor
 	/// @param unit Unit conversion factor.
 	void EditorCamera::Initialize(Core::IWindow* renderWindow, unsigned int pixels, float unit)
 	{
-		FTVector2 size = renderWindow->GetRenderArea()->GetSize();
+		auto* area = static_cast<DX11::FTRectArea*>(renderWindow->GetRenderArea());
+		FTVector2 size = area ? area->GetSize() : FTVector2(0.f, 0.f);
 		mData->ResX	   = static_cast<unsigned int>(size.x);
 		mData->ResY	   = static_cast<unsigned int>(size.y);
 		InitializePixelsPerUnit(pixels, unit);
@@ -368,13 +375,14 @@ namespace Editor
 		// camPos.z -= 0.1f;
 		// SetPosition(camPos);
 
-		using GET_RECT_FUNC = D3D11::FTRectangle* (*)();
-		mDebugRect			= Core::GetFunc<GET_RECT_FUNC>(Common::DLLPath::D3D11_EDITOR, D3D11::ProcName::CREATE_FT_RECTANGLE)();
+		using GET_RECT_FUNC = DX11::FTRectangle* (*)();
+		mDebugRect			= Core::GetFunc<GET_RECT_FUNC>(Common::DLLPath::DX11_EDITOR, DX11::ProcName::CREATE_FT_RECTANGLE)();
 	}
 
 	/// @brief Releases the resources managed by this instance during destruction.
 	EditorCamera::~EditorCamera()
 	{
+		mTargetActorComboNames.Clear();
 		delete mData;
 		delete mDebugRect;
 		mDebugRect = nullptr;

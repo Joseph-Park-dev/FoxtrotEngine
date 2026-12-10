@@ -92,7 +92,7 @@ namespace UI
 		void		ProcessEvent() override;
 		void		ShutDown() override;
 
-		void DrawComponents(Graphics::IRenderer* renderer, Graphics::ICamera* camera);
+		void DrawComponents(Renderer::IRenderer* renderer, Renderer::ICamera* camera);
 
 		explicit UIPlugin(const char* name);
 		~UIPlugin() override;
@@ -114,9 +114,9 @@ namespace UI
 	};
 
 	UIPlugin* UIPlugin::mInstance = nullptr;
-	static Common::ResourcePack<D3D11::FTFont>* sFonts	  = nullptr;
-	static Graphics::IRenderer*					sRenderer = nullptr;
-	static Graphics::ICamera*					sCamera	  = nullptr;
+	static Common::ResourcePack<DX11::FTFont>* sFonts	  = nullptr;
+	static Renderer::IRenderer*					sRenderer = nullptr;
+	static Renderer::ICamera*					sCamera	  = nullptr;
 	static InputSystem::IInputDevice*			sInput	  = nullptr;
 
 #ifdef FOXTROT_EDITOR
@@ -124,18 +124,18 @@ namespace UI
 		public Core::IEditorResourceService
 	{
 	public:
-		bool LoadDefaultResources(const char*, Graphics::IRenderer* renderer) noexcept override
+		bool LoadDefaultResources(const char*, Renderer::IRenderer* renderer) noexcept override
 		{
 			if (renderer)
 				mRenderer = renderer;
 			return true;
 		}
 
-		bool LoadAllResourcesInAsset(const char* assetDirectory, Graphics::IRenderer* renderer) noexcept override
+		bool LoadAllResourcesInAsset(const char* assetDirectory, Renderer::IRenderer* renderer) noexcept override
 		{
 			if (renderer)
 				mRenderer = renderer;
-			Common::ResourcePack<D3D11::FTFont>* fonts = GetFonts();
+			Common::ResourcePack<DX11::FTFont>* fonts = GetFonts();
 			if (!fonts || !assetDirectory || !*assetDirectory)
 				return false;
 			fonts->LoadAllResourcesInAsset(assetDirectory, Common::FileTypes::FONT, mRenderer);
@@ -144,19 +144,19 @@ namespace UI
 
 		void DisplayLoadedResources() override
 		{
-			if (Common::ResourcePack<D3D11::FTFont>* fonts = GetFonts())
+			if (Common::ResourcePack<DX11::FTFont>* fonts = GetFonts())
 				fonts->DisplayLoadedResources("Fonts");
 		}
 
 		void SaveReferencedResources(std::ofstream& ofs) override
 		{
-			if (Common::ResourcePack<D3D11::FTFont>* fonts = GetFonts())
+			if (Common::ResourcePack<DX11::FTFont>* fonts = GetFonts())
 				fonts->SaveReferencedResourcesToChunk(ofs);
 		}
 
 		void LoadReferencedResources(std::ifstream& ifs) override
 		{
-			Common::ResourcePack<D3D11::FTFont>* fonts = GetFonts();
+			Common::ResourcePack<DX11::FTFont>* fonts = GetFonts();
 			if (!fonts)
 				return;
 			HMODULE self = GetModuleHandleA("UI.dll");
@@ -164,7 +164,7 @@ namespace UI
 		}
 
 	private:
-		Graphics::IRenderer* mRenderer = nullptr;
+		Renderer::IRenderer* mRenderer = nullptr;
 	};
 #endif
 
@@ -173,12 +173,12 @@ namespace UI
 		return UIPlugin::GetInstance();
 	}
 
-	Common::ResourcePack<D3D11::FTFont>* GetFonts()
+	Common::ResourcePack<DX11::FTFont>* GetFonts()
 	{
 		return sFonts;
 	}
 
-	Graphics::ICamera* GetUICamera()
+	Renderer::ICamera* GetUICamera()
 	{
 		return sCamera;
 	}
@@ -288,15 +288,15 @@ namespace UI
 		if (!plugins)
 			return;
 
-		Common::FTDS::String					 name("FoxtrotD3D11");
+		Common::FTDS::String					 name("FoxtrotDX11");
 		Common::FTDS::Record<Common::FTDS::String, Common::IPlugin*>*	 record	 = plugins->At(name);
 		Common::IPlugin*						 graphics = record ? record->Value() : nullptr;
 		if (!graphics)
 			return;
 
-		sRenderer = static_cast<Graphics::IRenderer*>(graphics->QueryInterface(Graphics::RENDERER_INTERFACE));
+		sRenderer = static_cast<Renderer::IRenderer*>(graphics->QueryInterface(Renderer::RENDERER_INTERFACE));
 		sInput	  = static_cast<InputSystem::IInputDevice*>(graphics->QueryInterface("InputDevice"));
-		sCamera	  = static_cast<Graphics::ICamera*>(graphics->QueryInterface(Graphics::GAME_CAMERA_INTERFACE));
+		sCamera	  = static_cast<Renderer::ICamera*>(graphics->QueryInterface(Renderer::GAME_CAMERA_INTERFACE));
 	}
 
 	void UIPlugin::ProcessInput()
@@ -342,7 +342,7 @@ namespace UI
 		}
 	}
 
-	void UIPlugin::DrawComponents(Graphics::IRenderer* renderer, Graphics::ICamera* camera)
+	void UIPlugin::DrawComponents(Renderer::IRenderer* renderer, Renderer::ICamera* camera)
 	{
 		if (!mRegisteredComps)
 			return;
@@ -378,6 +378,21 @@ namespace UI
 
 	void UIPlugin::ShutDown()
 	{
+		if (mRegisteredComps)
+		{
+			mRegisteredComps->Clear();
+			delete mRegisteredComps;
+			mRegisteredComps = nullptr;
+		}
+#ifdef FOXTROT_EDITOR
+		delete mEditorResources;
+		mEditorResources = nullptr;
+#endif
+		delete sFonts;
+		sFonts = nullptr;
+		sRenderer = nullptr;
+		sCamera	  = nullptr;
+		sInput	  = nullptr;
 	}
 
 	UIPlugin::UIPlugin(const char* name)
@@ -386,7 +401,7 @@ namespace UI
 		(void)name;
 		mInstance = this;
 		if (!sFonts)
-			sFonts = DBG_NEW Common::ResourcePack<D3D11::FTFont>(16);
+			sFonts = DBG_NEW Common::ResourcePack<DX11::FTFont>(16);
 #ifdef FOXTROT_EDITOR
 		mEditorResources = DBG_NEW UIEditorResourceService;
 #endif
@@ -394,13 +409,7 @@ namespace UI
 
 	UIPlugin::~UIPlugin()
 	{
-#ifdef FOXTROT_EDITOR
-		delete mEditorResources;
-		mEditorResources = nullptr;
-#endif
-		delete sFonts;
-		sFonts = nullptr;
-		delete mRegisteredComps;
+		ShutDown();
 		if (mInstance == this)
 			mInstance = nullptr;
 	}
@@ -444,7 +453,7 @@ FT_EXPORT void SetComponentFactory(Common::FTDS::HashMap<Common::FTDS::String, C
 
 FT_EXPORT void SetResourceFactory(Common::FTDS::HashMap<Common::FTDS::String, ResourceFactoryEntry>& entries) noexcept
 {
-	entries.Insert(D3D11::FTFont::GetName(), CreateRegisteredResource<D3D11::FTFont>);
+	entries.Insert(DX11::FTFont::GetName(), CreateRegisteredResource<DX11::FTFont>);
 }
 
 extern "C"

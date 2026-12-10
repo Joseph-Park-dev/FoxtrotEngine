@@ -39,7 +39,7 @@ Example rows:
 | `Engine/EngineRuntime/**` | EngineRuntime + D3D11 + Main smoke | Game via runtime API only |
 | `Engine/Game/**` | Game.dll + Main | No renderer concrete types in Game |
 | `Engine/Editor/**` | Editor + Foxtrot_Editor_Debug config | See solution config |
-| `Engine/D3D11/**` | FoxtrotD3D11 + Main | |
+| `Engine/D3D11/**` | FoxtrotDX11 + Main | |
 
 Use `FoxtrotEngine_DirectX.sln` and `msbuild` with `/t:ProjectName` or project paths from `.vcxproj`.
 

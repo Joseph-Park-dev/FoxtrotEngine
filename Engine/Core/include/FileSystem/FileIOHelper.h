@@ -330,6 +330,27 @@ namespace Common
 		/// @brief Drops buffered pack state for one load stream before the ifstream is destroyed.
 		/// @param ifs Stream that may still be registered in the internal load map.
 		FT_CORE_API static void EndBufferedLoad(std::ifstream& ifs);
+
+		/// @brief RAII wrapper that calls EndBufferedLoad on destruction (safe if no pack was opened).
+		class BufferedLoadScope
+		{
+		public:
+			explicit BufferedLoadScope(std::ifstream& stream) noexcept
+				: mStream(stream)
+			{
+			}
+
+			BufferedLoadScope(const BufferedLoadScope&) = delete;
+			BufferedLoadScope& operator=(const BufferedLoadScope&) = delete;
+
+			~BufferedLoadScope() { EndBufferedLoad(mStream); }
+
+		private:
+			std::ifstream& mStream;
+		};
+		/// @brief Marks the current open buffered pack (and nested packs) consumed without loading.
+		/// @param ifs Stream with an open buffered pack on the stack.
+		FT_CORE_API static void DiscardOpenBufferedPack(std::ifstream& ifs);
 		/// @brief Drops all buffered pack state (process or session shutdown).
 		FT_CORE_API static void ReleaseAllBufferedLoads();
 		/// @brief Clears in-memory chunk save buffers without writing to disk.

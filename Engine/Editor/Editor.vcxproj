@@ -43,8 +43,8 @@
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>
-      <AdditionalIncludeDirectories>$(SolutionDir)Engine\EngineRuntime\include;$(SolutionDir)Engine\Core\include;$(SolutionDir)Engine\Core\include\ResourceSystem;$(SolutionDir)Engine\Core\include\Debugging;$(SolutionDir)Engine\Math\include;$(SolutionDir)Engine\Graphics\include;$(SolutionDir)Engine\InputSystem\include;$(SolutionDir)Engine\GenericData\include;$(SolutionDir)Engine\Editor\include;$(SolutionDir)Engine\D3D11\include;$(SolutionDir)Engine\UI\include;$(SolutionDir)third_party;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>EDITOR_EXPORTS;FOXTROT_EDITOR;PLATFORM_D3D11;MATH_STATIC;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(SolutionDir)Engine\WinInputSystem\include;$(SolutionDir)Engine\Core\include;$(SolutionDir)Engine\Core\include\ResourceSystem;$(SolutionDir)Engine\Core\include\Debugging;$(SolutionDir)Engine\Math\include;$(SolutionDir)Engine\Renderer\include;$(SolutionDir)Engine\InputSystem\include;$(SolutionDir)Engine\GenericData\include;$(SolutionDir)Engine\Editor\include;$(SolutionDir)Engine\DX11Renderer\include;$(SolutionDir)Engine\UI\include;$(SolutionDir)third_party;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>EDITOR_EXPORTS;FOXTROT_EDITOR;PLATFORM_DX11;MATH_STATIC;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <Link>
       <ModuleDefinitionFile>$(ProjectDir)Module.def</ModuleDefinitionFile>
@@ -78,12 +78,13 @@
     <ClCompile Include="src\EditorGizmo.cpp" />
     <ClCompile Include="src\EditorElement.cpp" />
     <ClCompile Include="src\EditorLayer.cpp" />
+    <ClCompile Include="src\GenericDataResourceEditorUi.cpp" />
     <ClCompile Include="src\EditorPluginMenu.cpp" />
     <ClCompile Include="src\Manager\ResourceManager.cpp" />
     <ClCompile Include="src\EditorScene.cpp" />
     <ClCompile Include="src\EditorSceneManager.cpp" />
     <ClCompile Include="src\pch.cpp" />
-    <ClCompile Include="src\Plugin\D3D11Editor.cpp" />
+    <ClCompile Include="src\Plugin\DX11Editor.cpp" />
     <ClCompile Include="src\Plugin\Module.cpp" />
     <ClInclude Include="include\Actor\EditorTransform.h" />
     <ClInclude Include="include\ActorCommand.h" />
@@ -121,14 +122,14 @@
     <ProjectReference Include="..\Core\Core.vcxproj">
       <Project>{cce9835e-f788-4b51-930b-d7805ac1e2a0}</Project>
     </ProjectReference>
-    <ProjectReference Include="..\EngineRuntime\EngineRuntime.vcxproj">
-      <Project>{B9E4C0BB-30E3-4D40-A0ED-46084649AE62}</Project>
-    </ProjectReference>
-    <ProjectReference Include="..\D3D11\D3D11.vcxproj">
+    <ProjectReference Include="..\DX11Renderer\DX11Renderer.vcxproj">
       <Project>{95944b49-be89-43df-bd3f-03d01fa7c284}</Project>
     </ProjectReference>
     <ProjectReference Include="..\Math\Math.vcxproj">
       <Project>{05f1cde6-51be-4ec3-898e-d9d15811ed7f}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\GenericData\GenericData.vcxproj">
+      <Project>{895c9af5-f0d9-403d-af4f-5ffe5e4ffd94}</Project>
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>

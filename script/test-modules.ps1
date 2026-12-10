@@ -5,7 +5,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $solutionRoot = Split-Path $PSScriptRoot -Parent
 $outputPlatform = if ($Platform -eq 'x86') { 'Win32' } else { 'x64' }
-$binaryDirectory = Join-Path $solutionRoot "build\$outputPlatform\$Configuration"
+$binaryDirectory = Join-Path $solutionRoot "Builds\$outputPlatform\$Configuration"
 $application = if ($Configuration -eq 'Foxtrot_Editor_Debug') { 'FoxtrotEditor.exe' } else { 'Game.exe' }
 $executable = Join-Path $binaryDirectory $application
 if (!(Test-Path -LiteralPath $executable)) { throw "Build first: $executable" }

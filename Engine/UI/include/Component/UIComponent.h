@@ -50,7 +50,7 @@ namespace UI
 		void ProcessInput(InputSystem::IInputDevice* inputDevice) override;
 		void Update(float deltaTime) override;
 		void LateUpdate(float deltaTime) override;
-		void Render(Graphics::IRenderer* renderer, Graphics::ICamera* camInst) override;
+		void Render(Renderer::IRenderer* renderer, Renderer::ICamera* camInst) override;
 
 	public:
 		explicit UIComponent(Common::IActor* owner);
@@ -75,7 +75,7 @@ namespace UI
 #ifdef FOXTROT_EDITOR
 	public:
 		void EditorUpdate(float deltaTime) override;
-		void EditorRender(Graphics::IRenderer* renderer, Graphics::ICamera* camInst) override;
+		void EditorRender(Renderer::IRenderer* renderer, Renderer::ICamera* camInst) override;
 		void EditorUIUpdate() override;
 #endif
 	};

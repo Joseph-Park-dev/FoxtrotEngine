@@ -3,12 +3,12 @@
 #include <d3d11.h>
 
 #include "ResourceSystem/Font/TextVertex.h"
-#include "Utility/D3D11Utils.h"
+#include "Utility/DX11Utils.h"
 #include "Renderer/IRenderer.h"
 #include "ResourceSystem/Mesh/GeometryGenerator.h"
 #include "ResourceSystem/Mesh/Mesh.h"
 
-namespace D3D11
+namespace DX11
 {
 	/// @brief Initializes the glyph's atlas bounds and layout metrics.
 	/// @param data Input payload used by the operation.
@@ -92,4 +92,4 @@ namespace D3D11
 	{
 		return mAdvanceX;
 	}
-} // namespace D3D11
+} // namespace DX11

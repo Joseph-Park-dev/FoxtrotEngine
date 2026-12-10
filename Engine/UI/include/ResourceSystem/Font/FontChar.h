@@ -4,7 +4,7 @@ namespace Core
 	class FoxtrotRenderer;
 }
 
-namespace D3D11
+namespace DX11
 {
 	struct FontCharData
 	{
@@ -85,4 +85,4 @@ namespace D3D11
 		float mOffsetY;	 // offset from top of line to top of character
 		float mAdvanceX; // how far to move to right for next character
 	};
-} // namespace D3D11
+} // namespace DX11

@@ -1,6 +1,8 @@
-DLL List<5>
+DLL List<6>
 	DLL[string]
-	FoxtrotD3D11
+	GenericData
+	DLL[string]
+	FoxtrotDX11
 	DLL[string]
 	UI
 	DLL[string]

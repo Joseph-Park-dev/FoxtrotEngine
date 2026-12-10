@@ -9,6 +9,7 @@
 /// One loaded sound. The SoLoud wave is the sound object this resource holds.
 /// </summary>
 #pragma once
+#include "IAudioClip.h"
 #include "ResourceSystem/FTResource.h"
 #include "Plugin/SoundExports.h"
 
@@ -19,7 +20,7 @@ namespace SoLoud
 
 namespace Sound
 {
-	class FTSound : public Common::FTResource
+	class FTSound : public Common::FTResource, public Audio::IAudioClip
 	{
 	public:
 		/// @brief Returns the .chunk data-pack key for this resource type.
@@ -34,7 +35,9 @@ namespace Sound
 		SOUND_API SoLoud::Wav* GetWave() const;
 
 		/// @brief Plays this sound on the plugin's SoLoud engine.
-		SOUND_API void Play();
+		SOUND_API void Play() override;
+		SOUND_API void Stop() override;
+		SOUND_API void SetVolume(float volume) override;
 
 	public:
 		/// @brief Loads a sound file into a SoLoud wave.

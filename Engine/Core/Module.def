@@ -1,3 +1,15 @@
 EXPORTS
     FtGetModuleAPI
+    FtGetRuntimeModuleAPI
     FtReleaseFileIOHelperSession
+    SetResourceFactory
+    CreatePremade
+    GetCore
+    DestroyCore
+    SetPluginReloader
+    SetPluginPathReloader
+    SetPluginUnloader
+    ReloadPluginModule
+    ReloadPluginModuleFromFile
+    UnloadPluginModule
+    GetPremade

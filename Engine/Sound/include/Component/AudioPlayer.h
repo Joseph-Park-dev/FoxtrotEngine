@@ -9,7 +9,7 @@
 /// Plays an FTSound from this actor's sound map when triggered.
 /// </summary>
 #pragma once
-#include "Component/IComponent.h"
+#include "IAudioPlayer.h"
 #include "Plugin/SoundExports.h"
 #include "Debugging/DebugMemAlloc.h"
 #include "FTDS/Static/HashMap.h"
@@ -30,7 +30,7 @@ namespace Sound
 		} // namespace AudioPlayer
 	} // namespace ChunkKey
 
-	class AudioPlayer : public Common::IComponent
+	class AudioPlayer : public Audio::IAudioPlayer
 	{
 	public:
 		const char*		GetName() override;
@@ -49,8 +49,7 @@ namespace Sound
 		/// @brief Plays the assigned sound immediately.
 		SOUND_API void Trigger();
 		/// @brief Selects a sound by file name and plays it.
-		/// @param key File name stored in the sound map.
-		SOUND_API void Trigger(const char* key);
+		SOUND_API void Trigger(const char* soundKey) override;
 
 	public:
 		void Initialize() override;
@@ -58,7 +57,7 @@ namespace Sound
 		void ProcessInput(InputSystem::IInputDevice* inputDevice) override;
 		void Update(float deltaTime) override;
 		void LateUpdate(float deltaTime) override;
-		void Render(Graphics::IRenderer* renderer, Graphics::ICamera* camInst) override;
+		void Render(Renderer::IRenderer* renderer, Renderer::ICamera* camInst) override;
 
 	public:
 		explicit AudioPlayer(Common::IActor* owner);
@@ -85,7 +84,7 @@ namespace Sound
 #ifdef FOXTROT_EDITOR
 	public:
 		void EditorUpdate(float deltaTime) override;
-		void EditorRender(Graphics::IRenderer* renderer, Graphics::ICamera* camInst) override;
+		void EditorRender(Renderer::IRenderer* renderer, Renderer::ICamera* camInst) override;
 		void EditorUIUpdate() override;
 #endif
 	};

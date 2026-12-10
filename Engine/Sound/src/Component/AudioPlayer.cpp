@@ -166,7 +166,7 @@ namespace Sound
 		(void)deltaTime;
 	}
 
-	void AudioPlayer::Render(Graphics::IRenderer* renderer, Graphics::ICamera* camInst)
+	void AudioPlayer::Render(Renderer::IRenderer* renderer, Renderer::ICamera* camInst)
 	{
 		(void)renderer;
 		(void)camInst;
@@ -252,7 +252,7 @@ namespace Sound
 		(void)deltaTime;
 	}
 
-	void AudioPlayer::EditorRender(Graphics::IRenderer* renderer, Graphics::ICamera* camInst)
+	void AudioPlayer::EditorRender(Renderer::IRenderer* renderer, Renderer::ICamera* camInst)
 	{
 		(void)renderer;
 		(void)camInst;

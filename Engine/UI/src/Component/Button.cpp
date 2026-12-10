@@ -18,7 +18,7 @@
 #include "Renderer/ICamera.h"
 #include "Plugin/UI.h"
 #include "Renderer/Camera.h"
-#include "Renderer/D3D11Renderer.h"
+#include "Renderer/DX11Renderer.h"
 #include "ResourceSystem/Font/FTFont.h"
 #include "ResourceSystem/ResourcePack.h"
 #include "ResourceSystem/Shader/FTPixelShader.h"
@@ -48,7 +48,7 @@ namespace UI
 		return mPressed;
 	}
 
-	bool Button::Contains(Graphics::ICamera* camera, InputSystem::IInputDevice* inputDevice) const
+	bool Button::Contains(Renderer::ICamera* camera, InputSystem::IInputDevice* inputDevice) const
 	{
 		if (!mOwner || !mOwner->GetTransform() || !inputDevice)
 			return false;
@@ -64,7 +64,7 @@ namespace UI
 		return point.x >= origin.x - halfW && point.x <= origin.x + halfW && point.y >= origin.y - halfH && point.y <= origin.y + halfH;
 	}
 
-	Math::FTVector2 Button::WorldSize(Graphics::ICamera* camera) const
+	Math::FTVector2 Button::WorldSize(Renderer::ICamera* camera) const
 	{
 		// mSize is the UI rectangle in pixels. DebugShapeGS and Contains() both
 		// measure world units, and one pixel covers UnitsPerPixel at zoom 1.
@@ -89,7 +89,7 @@ namespace UI
 			Math::Abs(mSize.y * actorScale.y * unitsPerPixel));
 	}
 
-	void Button::UpdateDebugShapes(Math::FTVector3 pos, Math::FTVector3 rot, Math::FTVector3 scale, Graphics::ICamera* cameraInst)
+	void Button::UpdateDebugShapes(Math::FTVector3 pos, Math::FTVector3 rot, Math::FTVector3 scale, Renderer::ICamera* cameraInst)
 	{
 		if (!mDebugRect)
 			return;
@@ -116,7 +116,7 @@ namespace UI
 		mPressed			= leftDown;
 	}
 
-	void Button::Render(Graphics::IRenderer* renderer, Graphics::ICamera* camInst)
+	void Button::Render(Renderer::IRenderer* renderer, Renderer::ICamera* camInst)
 	{
 		(void)renderer;
 		if (!mDebugRect)
@@ -139,7 +139,7 @@ namespace UI
 
 	Button::Button(Common::IActor* owner)
 		: UIComponent(owner)
-		, mDebugRect(D3D11::DebugShapes::GetInstance()->AddRectangle())
+		, mDebugRect(DX11::DebugShapes::GetInstance()->AddRectangle())
 		, mInteractable(true)
 		, mHovered(false)
 		, mPressed(false)
@@ -171,7 +171,7 @@ namespace UI
 	}
 
 #ifdef FOXTROT_EDITOR
-	void Button::EditorRender(Graphics::IRenderer* renderer, Graphics::ICamera* camInst)
+	void Button::EditorRender(Renderer::IRenderer* renderer, Renderer::ICamera* camInst)
 	{
 		Render(renderer, camInst);
 	}

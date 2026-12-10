@@ -85,7 +85,7 @@
     <ClCompile Include="src\pch.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="src\Plugin\D3D11Editor.cpp">
+    <ClCompile Include="src\Plugin\DX11Editor.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="src\Plugin\Module.cpp">

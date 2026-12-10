@@ -1,10 +1,10 @@
-#include "Renderer/D3D11Renderer.h"
+#include "Renderer/DX11Renderer.h"
 #include "ResourceSystem/Font/FTFont.h"
 
 #include "Renderer/IRenderer.h"
-#include "Renderer/D3D11Window.h"
+#include "Renderer/DX11Window.h"
 #include "Renderer/FTRectArea.h"
-#include "Utility/D3D11Utils.h"
+#include "Utility/DX11Utils.h"
 #include "ResourceSystem/FTTexture.h"
 #include "ResourceSystem/Sprite/FTSprite.h"
 #include "ResourceSystem/Shader/FTVertexShader.h"
@@ -24,7 +24,7 @@
 
 using Microsoft::WRL::ComPtr;
 
-namespace D3D11
+namespace DX11
 {
 	using namespace Common;
 	using namespace Core;
@@ -43,7 +43,7 @@ namespace D3D11
 			vertices.PushBack(TextVertex(0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f));
 
 		Mesh* mesh = DBG_NEW Mesh;
-		D3D11Utils::CreateVertexBuffer(device, vertices, mesh->VertexBuffer);
+		DX11Utils::CreateVertexBuffer(device, vertices, mesh->VertexBuffer);
 
 		mesh->VertexCount = static_cast<UINT>(text.GetLength());
 		Meshes()->Reserve(Meshes()->GetSize() + 1);
@@ -67,14 +67,14 @@ namespace D3D11
 		FTVector3 pos	= transform->GetWorldPosition();
 		FTVector3 scale = transform->GetWorldScale();
 
-		UpdateConstantBuffers(static_cast<D3D11Renderer*>(renderer)->GetDevice(), static_cast<D3D11Renderer*>(renderer)->GetContext(), transform, camInst, mat, GetFrontDir());
+		UpdateConstantBuffers(static_cast<DX11Renderer*>(renderer)->GetDevice(), static_cast<DX11Renderer*>(renderer)->GetContext(), transform, camInst, mat, GetFrontDir());
 
 		if (!vs || !ps) // Vertex Shader is always required when drawing.
 			return;
 
 		UINT						 stride	 = sizeof(TextVertex);
 		UINT						 offset	 = 0;
-		ComPtr<ID3D11DeviceContext>& context = static_cast<D3D11Renderer*>(renderer)->GetContext();
+		ComPtr<ID3D11DeviceContext>& context = static_cast<DX11Renderer*>(renderer)->GetContext();
 
 		size_t size = Meshes()->GetSize();
 
@@ -135,7 +135,7 @@ namespace D3D11
 		wchar_t lastChar = -1; // no last character to start with
 
 		D3D11_MAPPED_SUBRESOURCE mapped;
-		static_cast<D3D11Renderer*>(renderer)->GetContext()->Map(Meshes()->At(0)->VertexBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
+		static_cast<DX11Renderer*>(renderer)->GetContext()->Map(Meshes()->At(0)->VertexBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
 
 		for (size_t i = 0; i < text.GetLength(); ++i)
 		{
@@ -191,7 +191,7 @@ namespace D3D11
 
 			lastChar = c;
 		}
-		static_cast<D3D11Renderer*>(renderer)->GetContext()->Unmap(Meshes()->At(0)->VertexBuffer.Get(), 0);
+		static_cast<DX11Renderer*>(renderer)->GetContext()->Unmap(Meshes()->At(0)->VertexBuffer.Get(), 0);
 	}
 
 	/// @brief Returns the size used by this ftfont.
@@ -271,11 +271,11 @@ namespace D3D11
 		if (!mFontImage)
 			return;
 
-		CreateTextureSampler(static_cast<D3D11Renderer*>(renderer)->GetDevice());
-		InitializeConstantBuffers(static_cast<D3D11Renderer*>(renderer)->GetDevice());
+		CreateTextureSampler(static_cast<DX11Renderer*>(renderer)->GetDevice());
+		InitializeConstantBuffers(static_cast<DX11Renderer*>(renderer)->GetDevice());
 
 		float x, y, width, height;
-		static_cast<D3D11Renderer*>(renderer)->GetViewport(x, y, width, height);
+		static_cast<DX11Renderer*>(renderer)->GetViewport(x, y, width, height);
 		LoadFont(mFontImage, resDef, FTVector2(width, height));
 	}
 
@@ -326,7 +326,7 @@ namespace D3D11
 		FileIOHelper::BeginDataPackLoad(ifs, ChunkKey::FTFont::FTFONT);
 		FileIOHelper::LoadBasicString(ifs, key);
 
-		ResourceManager* resources	= GetD3D11ResourceManager();
+		ResourceManager* resources	= GetDX11ResourceManager();
 		FTSprite*		 fontSprite = resources ? resources->GetSprite(key) : nullptr;
 		mFontImage			 = fontSprite ? fontSprite->GetTexture() : nullptr;
 	}
@@ -593,4 +593,4 @@ namespace D3D11
 		}
 	}
 #endif // FOXTROT_EDITOR
-} // namespace D3D11
+} // namespace DX11

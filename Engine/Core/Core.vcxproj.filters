@@ -7,6 +7,9 @@
     <ClCompile Include="src\FileSystem\FileIOHelper.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="src\ResourceSystem\FTResource.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClInclude Include="include\Debugging\DebugFuncs.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -122,9 +125,6 @@
     <Filter Include="Other Files" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="src\ResourceSystem\FTResource.cpp">
-      <Filter>Other Files</Filter>
-    </None>
     <None Include="src\FTDS\Dynamic\RecordNode">
       <Filter>Other Files</Filter>
     </None>

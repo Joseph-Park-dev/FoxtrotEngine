@@ -379,7 +379,7 @@ static void TestDuplicateFields()
 		path,
 		"DLL List<5>\n"
 		"\tDLL[string]\n"
-		"\tFoxtrotD3D11\n"
+		"\tFoxtrotDX11\n"
 		"\tDLL[string]\n"
 		"\tUI\n"
 		"\tDLL[string]\n"
@@ -393,7 +393,7 @@ static void TestDuplicateFields()
 	Open(path, stream);
 	Common::FTDS::String packName("DLL List");
 	Common::FileIOHelper::BeginDataPackLoad(stream, packName);
-	const char* expected[] = { "FoxtrotD3D11", "UI", "Physics2D", "Sound", "Game" };
+	const char* expected[] = { "FoxtrotDX11", "UI", "Physics2D", "Sound", "Game" };
 	Common::FTDS::String key("DLL");
 	for (const char* name : expected)
 	{

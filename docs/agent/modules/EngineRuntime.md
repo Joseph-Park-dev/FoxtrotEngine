@@ -26,7 +26,7 @@ Game loop host, Win32 message pump, actors/scenes, CPU-side resources, plugin re
 ## Links
 
 - **Imports:** `Core.dll` (+ static Math/GenericData as per vcxproj)
-- **Must not link/import:** FoxtrotD3D11.lib, Editor.lib, Game.lib
+- **Must not link/import:** FoxtrotDX11.lib, Editor.lib, Game.lib
 - **Consumers:** D3D11, Editor, Main (load order); Game via **borrowed** `GameServices` callbacks, not Game.dll import
 
 ## Lifecycle (agent)

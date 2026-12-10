@@ -3,7 +3,8 @@
 		<!-- Game and other outer solutions set SolutionDir to their own root; anchor Foxtrot includes here. -->
 		<SolutionDir Condition="!Exists('$(SolutionDir)Engine\Core\include')">$(MSBuildThisFileDirectory)</SolutionDir>
 		<!-- Anchor outputs to this repo. A standalone reference has no solution, so SolutionDir is the referenced project directory. -->
-		<OutDir>$(MSBuildThisFileDirectory)build\$(Platform)\$(Configuration)\</OutDir>
+		<FoxtrotBuildOutputRoot>$(MSBuildThisFileDirectory)Builds\</FoxtrotBuildOutputRoot>
+		<OutDir>$(FoxtrotBuildOutputRoot)$(Platform)\$(Configuration)\</OutDir>
 		<IntDir>$(OutDir)obj\$(MSBuildProjectName)\</IntDir>
 		<VcpkgEnabled>false</VcpkgEnabled>
 	</PropertyGroup>
@@ -14,7 +15,7 @@
 			<RuntimeLibrary Condition="'$(Configuration)'!='Release'">MultiThreadedDebugDLL</RuntimeLibrary>
 			<PreprocessorDefinitions Condition="'$(Configuration)'!='Release'">_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
 			<PreprocessorDefinitions Condition="'$(Configuration)'=='Release'">NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-			<PreprocessorDefinitions Condition="'$(Configuration)'=='Foxtrot_Editor_Debug'">FOXTROT_EDITOR;PLATFORM_D3D11;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+			<PreprocessorDefinitions Condition="'$(Configuration)'=='Foxtrot_Editor_Debug'">FOXTROT_EDITOR;PLATFORM_DX11;%(PreprocessorDefinitions)</PreprocessorDefinitions>
 			<AdditionalIncludeDirectories>$(SolutionDir)Engine\Core\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
 			<WarningLevel>Level3</WarningLevel>
 			<ExceptionHandling>Sync</ExceptionHandling>
@@ -23,10 +24,11 @@
 			<AdditionalLibraryDirectories>$(OutDir);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
 		</Link>
 	</ItemDefinitionGroup>
-	<ItemDefinitionGroup Condition="'$(MSBuildProjectName)'=='EngineRuntime' Or '$(MSBuildProjectName)'=='D3D11' Or '$(MSBuildProjectName)'=='Editor' Or '$(MSBuildProjectName)'=='GenericData' Or '$(MSBuildProjectName)'=='UI'">
+	<ItemDefinitionGroup Condition="'$(MSBuildProjectName)'=='Core' Or '$(MSBuildProjectName)'=='DX11Renderer' Or '$(MSBuildProjectName)'=='Editor' Or '$(MSBuildProjectName)'=='GenericData' Or '$(MSBuildProjectName)'=='UI' Or '$(MSBuildProjectName)'=='WinInputSystem'">
 		<ClCompile>
 			<AdditionalIncludeDirectories>$(SolutionDir)third_party;$(SolutionDir)third_party\imgui;$(SolutionDir)third_party\json\include;$(SolutionDir)third_party\ImGuiFileDialog;$(SolutionDir)third_party\ImGuiFileDialog\stb;$(SolutionDir)third_party\spine-runtimes\spine-cpp\include;$(SolutionDir)third_party\magic_enum\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-			<ForcedIncludeFiles Condition="'$(MSBuildProjectName)'!='GenericData'">Core/InterfaceAliases.h</ForcedIncludeFiles>
+			<ForcedIncludeFiles>Core/InterfaceAliases.h</ForcedIncludeFiles>
 		</ClCompile>
 	</ItemDefinitionGroup>
+	<Import Project="$(MSBuildThisFileDirectory)FoxtrotLegacyBuildMirror.targets" />
 </Project>

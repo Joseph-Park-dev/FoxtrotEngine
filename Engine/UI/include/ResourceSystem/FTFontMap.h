@@ -1,7 +1,7 @@
 #pragma once
 #include "ResourceSystem/Sprite/FTTileMap.h"
 
-namespace D3D11
+namespace DX11
 {
 	class FTFontMap :
 		public FTTileMap
@@ -9,4 +9,4 @@ namespace D3D11
 	public:
 		// virtual void ReadCSV() override;
 	};
-} // namespace D3D11
+} // namespace DX11

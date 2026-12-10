@@ -18,7 +18,7 @@
 namespace Editor
 {
 	class EditorMeshRenderer :
-		public IEditorComponent <D3D11::MeshRenderer>
+		public IEditorComponent <DX11::MeshRenderer>
 	{
 
 } // namespace Editor

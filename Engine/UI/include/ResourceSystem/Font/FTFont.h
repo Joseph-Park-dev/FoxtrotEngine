@@ -3,7 +3,7 @@
 
 #include "FTDS/Static/HashMap.h"
 
-namespace D3D11
+namespace DX11
 {
 	using namespace Common;
 	class FTTexture;
@@ -17,7 +17,7 @@ namespace D3D11
 		public FTMeshGroup
 	{
 	public:
-		static D3D11::ResType Type;
+		static DX11::ResType Type;
 
 		/// @brief Returns the .chunk data-pack key for this resource type.
 		static const char* GetName()
@@ -166,4 +166,4 @@ namespace D3D11
 			constexpr const char* FONT_IMAGE = "Font Image";
 		} // namespace FTFont
 	} // namespace ChunkKey
-} // namespace D3D11
+} // namespace DX11

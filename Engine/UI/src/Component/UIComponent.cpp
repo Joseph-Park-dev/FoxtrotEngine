@@ -93,7 +93,7 @@ namespace UI
 		(void)deltaTime;
 	}
 
-	void UIComponent::Render(Graphics::IRenderer* renderer, Graphics::ICamera* camInst)
+	void UIComponent::Render(Renderer::IRenderer* renderer, Renderer::ICamera* camInst)
 	{
 		(void)renderer;
 		(void)camInst;
@@ -154,7 +154,7 @@ namespace UI
 		(void)deltaTime;
 	}
 
-	void UIComponent::EditorRender(Graphics::IRenderer* renderer, Graphics::ICamera* camInst)
+	void UIComponent::EditorRender(Renderer::IRenderer* renderer, Renderer::ICamera* camInst)
 	{
 		Render(renderer, camInst);
 	}

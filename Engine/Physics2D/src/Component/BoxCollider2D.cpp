@@ -21,12 +21,12 @@
 
 #ifdef FOXTROT_EDITOR
 	#include "Core/InterfaceAliases.h"
-	#include "Renderer/D3D11Renderer.h"
+	#include "Renderer/DX11Renderer.h"
 	#include "ResourceSystem/Shape/FTRectangle.h"
 	#include "ResourceSystem/Mesh/Mesh.h"
 	#include "Manager/DebugShapes.h"
 	#include "Plugin/ICommandHistory.h"
-	#include "Debugging/D3D11DebugFuncs.h"
+	#include "Debugging/DX11DebugFuncs.h"
 #endif
 
 namespace Physics2D
@@ -67,7 +67,7 @@ namespace Physics2D
 		Collider2D::Initialize();
 	}
 
-	void BoxCollider2D::Render(Graphics::IRenderer* renderer, Graphics::ICamera* camInst)
+	void BoxCollider2D::Render(Renderer::IRenderer* renderer, Renderer::ICamera* camInst)
 	{
 #ifdef FOXTROT_EDITOR
 		SyncDebugRect(renderer, camInst);
@@ -82,7 +82,7 @@ namespace Physics2D
 		, mScale(1.f, 1.f)
 		, mRigidbody(nullptr)
 #ifdef FOXTROT_EDITOR
-		, mDebugRect(D3D11::DebugShapes::GetInstance()->AddRectangle())
+		, mDebugRect(DX11::DebugShapes::GetInstance()->AddRectangle())
 		, mDebugGpuFailed(false)
 #endif
 	{
@@ -237,7 +237,7 @@ namespace Physics2D
 	}
 
 #ifdef FOXTROT_EDITOR
-	void BoxCollider2D::SyncDebugRect(Graphics::IRenderer* renderer, Graphics::ICamera* camInst)
+	void BoxCollider2D::SyncDebugRect(Renderer::IRenderer* renderer, Renderer::ICamera* camInst)
 	{
 		if (mDebugGpuFailed)
 			return;
@@ -295,7 +295,7 @@ namespace Physics2D
 	{
 	}
 
-	void BoxCollider2D::EditorRender(Graphics::IRenderer* renderer, Graphics::ICamera* camInst)
+	void BoxCollider2D::EditorRender(Renderer::IRenderer* renderer, Renderer::ICamera* camInst)
 	{
 		SyncDebugRect(renderer, camInst);
 	}
@@ -306,7 +306,7 @@ namespace Physics2D
 		UpdateScale();
 	}
 
-	void BoxCollider2D::UpdateDebugShapes(Math::FTVector3 pos, Math::FTVector3 rot, Math::FTVector3 scale, Graphics::ICamera* cameraInst)
+	void BoxCollider2D::UpdateDebugShapes(Math::FTVector3 pos, Math::FTVector3 rot, Math::FTVector3 scale, Renderer::ICamera* cameraInst)
 	{
 		if (!mDebugRect)
 			return;

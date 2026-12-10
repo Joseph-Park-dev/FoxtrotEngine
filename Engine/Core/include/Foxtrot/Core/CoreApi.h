@@ -1,6 +1,8 @@
 #pragma once
 #include "ModuleApi.h"
-#ifdef FT_CORE_EXPORTS
+#ifdef FT_CORE_STATIC
+#define FT_CORE_API
+#elif defined(FT_CORE_EXPORTS)
 #define FT_CORE_API __declspec(dllexport)
 #else
 #define FT_CORE_API __declspec(dllimport)

@@ -64,7 +64,7 @@ Use pstack when **all** of these are true:
 
 pstack does not know:
 
-- `EngineRuntime` vs `Core` vs `FoxtrotD3D11.dll` import rules
+- `EngineRuntime` vs `Core` vs `FoxtrotDX11.dll` import rules
 - `DBG_NEW`, `SINGLETON`, `ChunkLoader` keys
 - `Foxtrot_Editor_Debug` vs Debug solution configs
 - Your develop + `--no-ff` merge policy

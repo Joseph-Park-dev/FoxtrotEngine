@@ -40,31 +40,23 @@
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <PropertyGroup>
     <TargetName>Physics2D</TargetName>
-    <OutDir>$(ProjectDir)build\$(Platform)\$(Configuration)\</OutDir>
-    <IntDir>$(ProjectDir)build\$(Platform)\$(Configuration)\obj\</IntDir>
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>
-      <AdditionalIncludeDirectories>$(SolutionDir)third_party\box2d\include;$(ProjectDir)include;$(SolutionDir)Engine\EngineRuntime\include;$(SolutionDir)Engine\Core\include;$(SolutionDir)Engine\Math\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)third_party\box2d\include;$(ProjectDir)include;$(SolutionDir)Engine\Core\include;$(SolutionDir)Engine\Math\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>PHYSICS2D_EXPORTS;MATH_STATIC;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
     </ClCompile>
     <Link>
       <ModuleDefinitionFile>$(ProjectDir)Module.def</ModuleDefinitionFile>
-      <AdditionalLibraryDirectories>$(SolutionDir)third_party\box2d\build\src\Debug;$(SolutionDir)build\$(Platform)\$(Configuration);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories>$(SolutionDir)third_party\box2d\build\src\Debug;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <AdditionalDependencies>box2dd.lib;Math.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <SubSystem>Console</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <ProgramDatabaseFile>$(OutDir)$(TargetName).pdb</ProgramDatabaseFile>
       <ImportLibrary>$(OutDir)$(TargetName).lib</ImportLibrary>
     </Link>
-    <PostBuildEvent>
-      <Command>if not exist "$(SolutionDir)build\$(Platform)\$(Configuration)\" mkdir "$(SolutionDir)build\$(Platform)\$(Configuration)\"
-copy /Y "$(TargetPath)" "$(SolutionDir)build\$(Platform)\$(Configuration)\"
-copy /Y "$(TargetDir)$(TargetName).lib" "$(SolutionDir)build\$(Platform)\$(Configuration)\"
-copy /Y "$(TargetDir)$(TargetName).pdb" "$(SolutionDir)build\$(Platform)\$(Configuration)\"</Command>
-    </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="src\Component\BoxCollider2D.cpp" />
@@ -98,20 +90,17 @@ copy /Y "$(TargetDir)$(TargetName).pdb" "$(SolutionDir)build\$(Platform)\$(Confi
     <ProjectReference Include="..\Core\Core.vcxproj">
       <Project>{cce9835e-f788-4b51-930b-d7805ac1e2a0}</Project>
     </ProjectReference>
-    <ProjectReference Include="..\EngineRuntime\EngineRuntime.vcxproj">
-      <Project>{B9E4C0BB-30E3-4D40-A0ED-46084649AE62}</Project>
-    </ProjectReference>
     <ProjectReference Include="..\Editor\Editor.vcxproj" Condition="'$(Configuration)'=='Foxtrot_Editor_Debug'">
       <Project>{30273513-c587-4640-9315-8d7cade6534a}</Project>
     </ProjectReference>
-    <ProjectReference Include="..\D3D11\D3D11.vcxproj" Condition="'$(Configuration)'=='Foxtrot_Editor_Debug'">
+    <ProjectReference Include="..\DX11Renderer\DX11Renderer.vcxproj" Condition="'$(Configuration)'=='Foxtrot_Editor_Debug'">
       <Project>{95944b49-be89-43df-bd3f-03d01fa7c284}</Project>
     </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ItemDefinitionGroup Condition="'$(Configuration)'=='Foxtrot_Editor_Debug'">
     <ClCompile>
-      <AdditionalIncludeDirectories>$(SolutionDir)Engine\Editor\include;%(AdditionalIncludeDirectories);$(SolutionDir)Engine\D3D11\include;$(SolutionDir)Engine\Graphics\include;$(SolutionDir)Engine\InputSystem\include;$(SolutionDir)third_party\box2d\include\box2d</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)Engine\Editor\include;%(AdditionalIncludeDirectories);$(SolutionDir)Engine\DX11Renderer\include;$(SolutionDir)Engine\Renderer\include;$(SolutionDir)Engine\InputSystem\include;$(SolutionDir)third_party\box2d\include\box2d</AdditionalIncludeDirectories>
     </ClCompile>
   </ItemDefinitionGroup>
 </Project>

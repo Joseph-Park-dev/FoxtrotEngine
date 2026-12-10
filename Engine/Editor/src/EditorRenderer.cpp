@@ -23,7 +23,7 @@
 //		GetContext()->RSSetViewports(1, GetViewport());
 //	}
 //
-//	D3D11::ViewportRenderer* EditorRenderer::GetViewportRenderer()
+//	DX11::ViewportRenderer* EditorRenderer::GetViewportRenderer()
 //	{
 //		return mViewportRenderer;
 //	}
@@ -31,7 +31,7 @@
 //	EditorRenderer::EditorRenderer()
 //		: mViewportRenderer(nullptr)
 //	{
-//		using CREATE_VP_RENDERER = D3D11::ViewportRenderer* (*)();
-//		mViewportRenderer		 = Core::GetFunc<CREATE_VP_RENDERER>(Core::Plugin::Name::D3D11_EDITOR, Core::ProcNames::D3D11::CREATE_VP_RENDERER)();
+//		using CREATE_VP_RENDERER = DX11::ViewportRenderer* (*)();
+//		mViewportRenderer		 = Core::GetFunc<CREATE_VP_RENDERER>(Core::Plugin::Name::DX11_EDITOR, Core::ProcNames::DX11::CREATE_VP_RENDERER)();
 //	}
 //} // namespace Editor

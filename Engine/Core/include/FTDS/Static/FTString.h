@@ -3,6 +3,7 @@
 
 #include <Windows.h>
 #include <climits>
+#include <stdio.h>
 
 #include <Debugging/DebugMemAlloc.h>
 

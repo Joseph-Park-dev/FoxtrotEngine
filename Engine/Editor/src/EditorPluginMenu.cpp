@@ -19,12 +19,14 @@
 #include "Manager/PluginManager.h"
 #include "Plugin/IEditorResourceService.h"
 #include "Foxtrot/Core/ModuleApi.h"
+#include "FileSystem/DLLPath.h"
 
 namespace
 {
 	bool IsPinnedModule(const char* name)
 	{
-		return !name || std::strcmp(name, "Core") == 0 || std::strcmp(name, "EngineRuntime") == 0 || std::strcmp(name, "Editor") == 0 || std::strcmp(name, "FoxtrotD3D11") == 0 || std::strcmp(name, "D3D11") == 0;
+		return !name || std::strcmp(name, "Core") == 0 || std::strcmp(name, "EngineRuntime") == 0 || std::strcmp(name, "Editor") == 0
+			|| Common::DLLPath::IsGraphicsPluginId(name);
 	}
 
 	bool ExportNameEquals(const uint8_t* base, size_t size, const uint8_t* name, const char* expected)
@@ -135,12 +137,12 @@ namespace
 		}
 		if (std::strcmp(name, "Core") == 0)
 		{
-			out.Assign("EngineRuntime.dll");
+			out.Assign("Core.dll");
 			return;
 		}
-		if (std::strcmp(name, "D3D11") == 0 || std::strcmp(name, "FoxtrotD3D11") == 0)
+		if (Common::DLLPath::IsGraphicsPluginId(name))
 		{
-			out.Assign("FoxtrotD3D11.dll");
+			out.Assign(Common::DLLPath::DX11);
 			return;
 		}
 		out.Assign(name);
@@ -469,30 +471,58 @@ namespace Editor
 		mPluginStatus.Assign(message);
 	}
 
+	bool EditorLayer::EnsureGameDllCommandPaths()
+	{
+		if (mGameDllCommandPathsReady)
+			return true;
+
+		wchar_t temp[MAX_PATH]{};
+		const DWORD length = GetTempPathW(MAX_PATH, temp);
+		if (length == 0 || length >= MAX_PATH)
+			return false;
+
+		if (swprintf_s(mGameDllCommandDir, MAX_PATH, L"%sFoxtrotEngine\\", temp) < 0)
+			return false;
+		if (swprintf_s(mGameDllRequestPath, MAX_PATH, L"%sgame-dll.req", mGameDllCommandDir) < 0)
+			return false;
+		if (swprintf_s(mGameDllAckTmpPath, MAX_PATH, L"%sgame-dll.ack.tmp", mGameDllCommandDir) < 0)
+			return false;
+		if (swprintf_s(mGameDllAckPath, MAX_PATH, L"%sgame-dll.ack", mGameDllCommandDir) < 0)
+			return false;
+
+		mGameDllCommandPathsReady = true;
+		return true;
+	}
+
 	/// @brief Unloads or reloads Game.dll when a build script writes a request file.
 	void EditorLayer::PollGameDllCommand()
 	{
-		wchar_t		temp[MAX_PATH]{};
-		const DWORD length = GetTempPathW(MAX_PATH, temp);
-		if (length == 0 || length >= MAX_PATH)
+		if (!EnsureGameDllCommandPaths())
 			return;
 
-		const std::filesystem::path directory = std::filesystem::path(temp) / L"FoxtrotEngine";
-		const std::filesystem::path request	  = directory / L"game-dll.req";
-		std::error_code				error;
-		if (!std::filesystem::is_regular_file(request, error))
+		const DWORD attrs = GetFileAttributesW(mGameDllRequestPath);
+		if (attrs == INVALID_FILE_ATTRIBUTES || (attrs & FILE_ATTRIBUTE_DIRECTORY))
 			return;
 
 		std::string command;
 		{
-			std::ifstream input(request);
-			if (!input)
+			HANDLE file =
+				CreateFileW(mGameDllRequestPath, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+			if (file == INVALID_HANDLE_VALUE)
 				return;
-			std::getline(input, command);
-		}
-		std::filesystem::remove(request, error);
 
-		while (!command.empty() && (command.back() == '\r' || command.back() == ' ' || command.back() == '\t'))
+			char buffer[128]{};
+			DWORD read = 0;
+			const BOOL okRead = ReadFile(file, buffer, static_cast<DWORD>(sizeof(buffer) - 1), &read, nullptr);
+			CloseHandle(file);
+			if (!okRead)
+				return;
+
+			command.assign(buffer, buffer + read);
+		}
+		DeleteFileW(mGameDllRequestPath);
+
+		while (!command.empty() && (command.back() == '\r' || command.back() == '\n' || command.back() == ' ' || command.back() == '\t'))
 			command.pop_back();
 
 		bool ok = false;
@@ -510,16 +540,28 @@ namespace Editor
 				mPluginStatus.Assign(ok ? "Reloaded Game." : "Failed to reload Game.");
 		}
 
-		const std::filesystem::path pending = directory / L"game-dll.ack.tmp";
-		const std::filesystem::path ack		= directory / L"game-dll.ack";
 		{
-			std::ofstream output(pending, std::ios::trunc);
-			if (!output)
+			HANDLE pending = CreateFileW(
+				mGameDllAckTmpPath,
+				GENERIC_WRITE,
+				0,
+				nullptr,
+				CREATE_ALWAYS,
+				FILE_ATTRIBUTE_NORMAL,
+				nullptr);
+			if (pending == INVALID_HANDLE_VALUE)
 				return;
-			output << (ok ? "ok" : "fail");
+
+			const char*	  body	= ok ? "ok" : "fail";
+			const DWORD	  len	= ok ? 2u : 4u;
+			DWORD		  written = 0;
+			const BOOL	  okWrite = WriteFile(pending, body, len, &written, nullptr);
+			CloseHandle(pending);
+			if (!okWrite || written != len)
+				return;
 		}
-		std::filesystem::remove(ack, error);
-		std::filesystem::rename(pending, ack, error);
+		DeleteFileW(mGameDllAckPath);
+		MoveFileW(mGameDllAckTmpPath, mGameDllAckPath);
 	}
 
 	/// @brief Stops draw calls for components whose code lives in a module about to be unmapped.

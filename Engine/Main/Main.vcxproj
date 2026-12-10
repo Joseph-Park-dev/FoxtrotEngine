@@ -55,7 +55,7 @@
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>
-      <AdditionalIncludeDirectories>$(SolutionDir)Engine\EngineRuntime\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)Engine\Core\include;$(SolutionDir)Engine\Core\include\ResourceSystem;$(SolutionDir)Engine\Core\include\Debugging;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <Link>
@@ -73,12 +73,12 @@
       <Project>{cce9835e-f788-4b51-930b-d7805ac1e2a0}</Project>
       <LinkLibraryDependencies>false</LinkLibraryDependencies>
     </ProjectReference>
-    <ProjectReference Include="..\EngineRuntime\EngineRuntime.vcxproj">
-      <Project>{B9E4C0BB-30E3-4D40-A0ED-46084649AE62}</Project>
+    <ProjectReference Include="..\DX11Renderer\DX11Renderer.vcxproj">
+      <Project>{95944b49-be89-43df-bd3f-03d01fa7c284}</Project>
       <LinkLibraryDependencies>false</LinkLibraryDependencies>
     </ProjectReference>
-    <ProjectReference Include="..\D3D11\D3D11.vcxproj">
-      <Project>{95944b49-be89-43df-bd3f-03d01fa7c284}</Project>
+    <ProjectReference Include="..\WinInputSystem\WinInputSystem.vcxproj">
+      <Project>{F1E2D3C4-B5A6-7890-1234-567890ABCDEF}</Project>
       <LinkLibraryDependencies>false</LinkLibraryDependencies>
     </ProjectReference>
     <ProjectReference Include="..\Editor\Editor.vcxproj" Condition="'$(Configuration)'=='Foxtrot_Editor_Debug'">

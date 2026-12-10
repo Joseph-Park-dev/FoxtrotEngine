@@ -23,7 +23,7 @@ Editor UI, scene editing, gizmos, inspector wiring, editor-specific components m
 
 ## Links
 
-- **Imports:** FoxtrotD3D11, EngineRuntime, Core (editor **may** use concrete backend types for tooling)
+- **Imports:** FoxtrotDX11, EngineRuntime, Core (editor **may** use concrete backend types for tooling)
 - **Must not** be treated as a portable backend-independent API
 - **EXE:** `FoxtrotEditor.exe` from Main with `Foxtrot_Editor_Debug`
 

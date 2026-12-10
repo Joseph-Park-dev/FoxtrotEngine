@@ -9,6 +9,7 @@
 
 #include "ChunkLoader.h"
 
+#include <cstdio>
 #include <fstream>
 #include <vector>
 
@@ -56,7 +57,7 @@ namespace
 			if (!*iter || !(*iter)->Value())
 				continue;
 
-			void* camera = (*iter)->Value()->QueryInterface(Graphics::GAME_CAMERA_INTERFACE);
+			void* camera = (*iter)->Value()->QueryInterface(Renderer::GAME_CAMERA_INTERFACE);
 			if (camera)
 				return static_cast<Core::ICamera*>(camera);
 		}
@@ -73,7 +74,7 @@ namespace
 		const bool			 read = Common::FileIOHelper::GetLine(ifs, line);
 		ifs.clear();
 		ifs.seekg(pos);
-		return read && line.Contains(Graphics::ChunkKey::CAMERA_DATA);
+		return read && line.Contains(Renderer::ChunkKey::CAMERA_DATA);
 	}
 
 	void SaveGameCamera(std::ofstream& ofs)
@@ -85,7 +86,7 @@ namespace
 		camera->SaveProperties(ofs);
 	}
 
-	void RebindEditorCameraTarget(D3D11::CameraData* data)
+	void RebindEditorCameraTarget(DX11::CameraData* data)
 	{
 		if (!data)
 			return;
@@ -112,7 +113,7 @@ namespace
 
 		camera->LoadProperties(ifs);
 
-		D3D11::Camera* gameCam = static_cast<D3D11::Camera*>(camera);
+		DX11::Camera* gameCam = static_cast<DX11::Camera*>(camera);
 		RebindEditorCameraTarget(gameCam->Data());
 	}
 } // namespace
@@ -132,15 +133,15 @@ namespace Editor
 		//// That includes the user defined s, or "Behavior"s.
 		// mComponentCreateMap = {
 		//	//{ "AI", Create<AI> },
-		//	{ "Animator", &CreateComp<D3D11::Animator> },
+		//	{ "Animator", &CreateComp<DX11::Animator> },
 		//	//{ "BoxCollider2D", &CreateComp<BoxCollider2D> },
 		//	//{ "CircleCollider2D", &CreateComp<CircleCollider2D> },
 		//	//{ "Rigidbody2D", &CreateComp<Rigidbody2D> },
-		//	{ "SpriteRenderer", &CreateComp<D3D11::SpriteRenderer> },
-		//	{ "TileMapRenderer", &CreateComp<D3D11::TileMapRenderer> },
-		//	//{ "TextRenderer", &CreateComp<D3D11::TextRenderer> },
-		//	{ "MeshRenderer", &CreateComp<D3D11::MeshRenderer> },
-		//	{ "SpineAnimator", &CreateComp<D3D11::SpineAnimator> },
+		//	{ "SpriteRenderer", &CreateComp<DX11::SpriteRenderer> },
+		//	{ "TileMapRenderer", &CreateComp<DX11::TileMapRenderer> },
+		//	//{ "TextRenderer", &CreateComp<DX11::TextRenderer> },
+		//	{ "MeshRenderer", &CreateComp<DX11::MeshRenderer> },
+		//	{ "SpineAnimator", &CreateComp<DX11::SpineAnimator> },
 
 		//	//// UI related
 		//	//{ "ButtonUI", &CreateComp<ButtonUI> },
@@ -196,6 +197,7 @@ namespace Editor
 	{
 		Lock();
 		std::ifstream ifs(chunkPath);
+		const Common::FileIOHelper::BufferedLoadScope loadScope(ifs);
 		ChunkLoader::LoadChunkData(ifs);
 
 		Common::FTDS::String resData(Core::ChunkKey::RES_DATA);
@@ -207,13 +209,20 @@ namespace Editor
 			Common::FileIOHelper::BeginDataPackLoad(ifs, names.At(i));
 			Common::FTDS::String dllName;
 			dllName.Assign(names.At(i));
-			if (auto* plugins = Core::GetAvailablePlugins())
+			Common::IPlugin* plugin = Core::PluginManager::GetInstance()->GetPlugin(dllName.C_Str());
+			if (!plugin)
 			{
-				Common::IPlugin* plugin		= plugins->At(dllName)->Value();
-				void*			 resService = plugin->QueryInterface(Core::IEditorResourceService::INTERFACE_NAME);
-				if (resService)
-					static_cast<Core::IEditorResourceService*>(resService)->LoadReferencedResources(ifs);
+				std::printf(
+					"LoadChunk: skipping resource pack \"%s\" (no matching plugin; check Chunk Data / Tag Registry load)\n",
+					dllName.C_Str());
+				Common::FileIOHelper::DiscardOpenBufferedPack(ifs);
+				continue;
 			}
+			void* resService = plugin->QueryInterface(Core::IEditorResourceService::INTERFACE_NAME);
+			if (resService)
+				static_cast<Core::IEditorResourceService*>(resService)->LoadReferencedResources(ifs);
+			else
+				Common::FileIOHelper::DiscardOpenBufferedPack(ifs);
 		}
 
 		if (auto* plugins = Core::GetAvailablePlugins())
@@ -233,7 +242,6 @@ namespace Editor
 		Core::PluginManager::GetInstance()->InitializeComponents();
 		Core::PluginManager::GetInstance()->Setup();
 
-		Common::FileIOHelper::EndBufferedLoad(ifs);
 		Unlock();
 	}
 

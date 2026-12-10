@@ -9,6 +9,7 @@
 #include "ModuleHost.h"
 #include "Foxtrot/Runtime/RuntimeApi.h"
 #include "FileSystem/DLLPath.h"
+#include "FileSystem/GraphicsPluginId.h"
 #include "FTDS/Static/Array.h"
 #include "FTDS/Static/FTString.h"
 #include "Debugging/DebugMemAlloc.h"
@@ -20,14 +21,57 @@ namespace
 #ifdef _DEBUG
 	_CrtMemState gSessionMemCheckpoint{};
 	bool		 gSessionMemCheckpointValid = false;
-	// Leak triage: set to a {nnn} id from the latest dump (0 = off). Ids shift each run; early ids often hit ModuleHost/STL init.
-	constexpr long gCrtBreakAllocId = 20092;
+	long		 gCrtBreakAllocId			= 0;
+
+	enum class LeakDumpMode
+	{
+		Off		= 0,
+		Crt		= 1,
+		Session = 2,
+		Both	= 3,
+	};
+
+	LeakDumpMode gLeakDumpMode		   = LeakDumpMode::Crt;
+	bool		 gLeakDumpArgExplicit = false;
+
+	void DumpCrtLeaksSeh() noexcept
+	{
+		__try
+		{
+			_CrtDumpMemoryLeaks();
+		}
+		__except (EXCEPTION_EXECUTE_HANDLER)
+		{
+			std::fprintf(stderr, "CRT _CrtDumpMemoryLeaks skipped (AV in ucrtbased — heap likely corrupt at shutdown).\n");
+		}
+	}
+
+	void DumpSessionLeaksSeh() noexcept
+	{
+		if (!gSessionMemCheckpointValid)
+		{
+			std::fprintf(stderr, "CRT session leak dump skipped (no checkpoint).\n");
+			return;
+		}
+		__try
+		{
+			_CrtMemDumpAllObjectsSince(&gSessionMemCheckpoint);
+		}
+		__except (EXCEPTION_EXECUTE_HANDLER)
+		{
+			gSessionMemCheckpointValid = false;
+			std::fprintf(stderr, "CRT _CrtMemDumpAllObjectsSince skipped (AV in ucrtbased).\n");
+		}
+	}
 #endif
 
 	/// @brief Enables CRT allocation tracking and routes leak reports to the debugger Output window.
-	void InitializeDebugMemoryLeakDetection() noexcept
+	/// @param breakAllocId CRT allocation order from leak dump `{nnn}`; use `--break-alloc=nnn` under the debugger.
+	void InitializeDebugMemoryLeakDetection(long breakAllocId) noexcept
 	{
 #ifdef _DEBUG
+		gCrtBreakAllocId = breakAllocId;
+
 		int crtFlags = _CrtSetDbgFlag(_CRTDBG_REPORT_FLAG);
 		crtFlags |= _CRTDBG_ALLOC_MEM_DF;
 		_CrtSetDbgFlag(crtFlags);
@@ -37,21 +81,101 @@ namespace
 		_CrtSetReportMode(_CRT_ASSERT, _CRTDBG_MODE_DEBUG);
 
 		if (0 < gCrtBreakAllocId)
+		{
 			_CrtSetBreakAlloc(gCrtBreakAllocId);
+			std::fprintf(
+				stderr,
+				"CRT break-alloc: will break on allocation {%ld} (first chance). Re-run under VS if no break — ids drift per run.\n",
+				gCrtBreakAllocId);
+		}
 #endif
 	}
+
+#ifdef _DEBUG
+	/// @brief Parses `--break-alloc=123` from argv before the CRT heap hook is enabled.
+	long ParseBreakAllocArg(int argc, char** argv) noexcept
+	{
+		constexpr const char* prefix = "--break-alloc=";
+		const size_t			prefixLen = std::strlen(prefix);
+		for (int i = 1; i < argc; ++i)
+		{
+			if (!argv[i] || std::strncmp(argv[i], prefix, prefixLen) != 0)
+				continue;
+			const char* value = argv[i] + prefixLen;
+			if (!value[0])
+				continue;
+			char*		end	  = nullptr;
+			const long	id	  = std::strtol(value, &end, 10);
+			if (end != value && 0 < id)
+				return id;
+		}
+		return 0;
+	}
+
+	/// @brief Parses `--leak-dump=off|crt|session|both` (default crt).
+	LeakDumpMode ParseLeakDumpArg(int argc, char** argv) noexcept
+	{
+		constexpr const char* prefix = "--leak-dump=";
+		const size_t			prefixLen = std::strlen(prefix);
+		for (int i = 1; i < argc; ++i)
+		{
+			if (!argv[i] || std::strncmp(argv[i], prefix, prefixLen) != 0)
+				continue;
+			gLeakDumpArgExplicit = true;
+			const char* value	 = argv[i] + prefixLen;
+			if (std::strcmp(value, "off") == 0)
+				return LeakDumpMode::Off;
+			if (std::strcmp(value, "session") == 0)
+				return LeakDumpMode::Session;
+			if (std::strcmp(value, "both") == 0)
+				return LeakDumpMode::Both;
+			return LeakDumpMode::Crt;
+		}
+		return LeakDumpMode::Crt;
+	}
+#endif
 
 	/// @brief Writes unfreed DBG_NEW allocations to the Output window when the process shuts down.
 	void ReportMemoryLeaksOnShutdown() noexcept
 	{
 #ifdef _DEBUG
-		// Mirror leak blocks to stderr so shell/CI smoke runs can capture sites (Output window still gets DEBUG mode).
+		if (gLeakDumpMode == LeakDumpMode::Off)
+		{
+			std::fprintf(stderr, "CRT leak dump disabled (--leak-dump=off or break-alloc without --leak-dump=).\n");
+			return;
+		}
+
+		if (!_CrtCheckMemory())
+		{
+			std::fprintf(
+				stderr,
+				"CRT heap failed _CrtCheckMemory at shutdown; leak dump skipped (fix double-free / overrun first).\n");
+			return;
+		}
+
 		_CrtSetReportMode(_CRT_WARN, _CRTDBG_MODE_DEBUG | _CRTDBG_MODE_FILE);
 		_CrtSetReportFile(_CRT_WARN, _CRTDBG_FILE_STDERR);
-		if (gSessionMemCheckpointValid)
-			_CrtMemDumpAllObjectsSince(&gSessionMemCheckpoint);
-		else
-			_CrtDumpMemoryLeaks();
+
+		switch (gLeakDumpMode)
+		{
+			case LeakDumpMode::Off:
+				break;
+			case LeakDumpMode::Crt:
+				DumpCrtLeaksSeh();
+				break;
+			case LeakDumpMode::Session:
+				DumpSessionLeaksSeh();
+				break;
+			case LeakDumpMode::Both:
+				DumpCrtLeaksSeh();
+				DumpSessionLeaksSeh();
+				break;
+		}
+
+		std::fprintf(
+			stderr,
+			"CRT leak triage: --break-alloc=nnn under debugger; --leak-dump=off|crt|session|both.\n"
+			"VS may break first-chance on ucrtbased during dump — press Continue (F5); SEH may swallow the AV.\n");
 #endif
 	}
 
@@ -126,23 +250,21 @@ namespace
 			~ClearHost() { gModules = nullptr; }
 		} clearHost;
 
-		// Loading Core Module.
+		// Foundation + runtime both live in Core.dll (Phase B: no EngineRuntime.dll in the host).
 		modules.Load(L"Core.dll", "Core");
-
-		// Loading EngineRuntime Module.
-		const Foxtrot::ModuleAPI* runtime = modules.Load(L"EngineRuntime.dll", "EngineRuntime");
+		const Foxtrot::ModuleAPI* runtime = modules.Load(L"Core.dll", "EngineRuntime", "FtGetRuntimeModuleAPI");
 		using SetReloader				  = void(FT_CALL*)(Foxtrot::Status(FT_CALL*)(const char*) noexcept) noexcept;
-		auto setReloader				  = reinterpret_cast<SetReloader>(GetProcAddress(GetModuleHandleW(L"EngineRuntime.dll"), "SetPluginReloader"));
+		auto setReloader				  = reinterpret_cast<SetReloader>(GetProcAddress(GetModuleHandleW(L"Core.dll"), "SetPluginReloader"));
 		if (!setReloader)
 			throw std::runtime_error("Plugin reload entry point missing");
 		setReloader(&ReloadHostedPlugin);
 		using SetPathReloader = void(FT_CALL*)(Foxtrot::Status(FT_CALL*)(const char*, const wchar_t*) noexcept) noexcept;
-		auto setPathReloader  = reinterpret_cast<SetPathReloader>(GetProcAddress(GetModuleHandleW(L"EngineRuntime.dll"), "SetPluginPathReloader"));
+		auto setPathReloader  = reinterpret_cast<SetPathReloader>(GetProcAddress(GetModuleHandleW(L"Core.dll"), "SetPluginPathReloader"));
 		if (!setPathReloader)
 			throw std::runtime_error("Plugin path reload entry point missing");
 		setPathReloader(&ReloadHostedPluginFromFile);
 		using SetUnloader = void(FT_CALL*)(Foxtrot::Status(FT_CALL*)(const char*) noexcept) noexcept;
-		auto setUnloader  = reinterpret_cast<SetUnloader>(GetProcAddress(GetModuleHandleW(L"EngineRuntime.dll"), "SetPluginUnloader"));
+		auto setUnloader  = reinterpret_cast<SetUnloader>(GetProcAddress(GetModuleHandleW(L"Core.dll"), "SetPluginUnloader"));
 		if (!setUnloader)
 			throw std::runtime_error("Plugin unload entry point missing");
 		setUnloader(&UnloadHostedPlugin);
@@ -152,7 +274,7 @@ namespace
 
 		int sessionResult = 1;
 		{
-			// Stop while EngineRuntime.dll remains loaded; ~StopWorld must run before FinalizeServices/FreeLibrary.
+			// Stop while Core.dll remains loaded; ~StopWorld must run before FinalizeServices/FreeLibrary.
 			struct StopWorld
 			{
 				Foxtrot::RuntimeControl* Control;
@@ -172,12 +294,12 @@ namespace
 					throw std::runtime_error("Cannot attach plugin to runtime");
 			};
 
-			// DLL List stores the plugin id. D3D11's file and module name are FoxtrotD3D11.
+			// DLL List stores the plugin id. Graphics plugin file is FoxtrotDX11.dll (legacy ids still accepted).
 			auto resolveModule = [](const Common::FTDS::String& entry, Common::FTDS::String& fileName, Common::FTDS::String& moduleName) {
-				if (entry.Equal("D3D11") || entry.Equal("FoxtrotD3D11"))
+				if (Common::IsGraphicsPluginModuleName(entry))
 				{
-					fileName.Assign(Common::DLLPath::D3D11);
-					moduleName.Assign("FoxtrotD3D11");
+					fileName.Assign(Common::DLLPath::DX11);
+					moduleName.Assign("FoxtrotDX11");
 					return;
 				}
 				fileName.Assign(entry);
@@ -224,7 +346,7 @@ namespace
 	/// @return True if the operation succeeds or the tested condition holds; otherwise false.
 	bool ModulesUnloaded()
 	{
-		for (const auto* name : { L"Core.dll", L"EngineRuntime.dll", L"FoxtrotD3D11.dll", L"UI.dll", L"Physics2D.dll", L"Sound.dll", L"Game.dll", L"Editor.dll" })
+		for (const auto* name : { L"Core.dll", L"GenericData.dll", L"FoxtrotDX11.dll", L"WinInputSystem.dll", L"UI.dll", L"Physics2D.dll", L"Sound.dll", L"Game.dll", L"Editor.dll" })
 		{
 			if (GetModuleHandleW(name))
 			{
@@ -242,7 +364,16 @@ namespace
 /// @return Zero on success, or a nonzero failure status.
 int main(int argc, char** argv)
 {
-	InitializeDebugMemoryLeakDetection();
+#ifdef _DEBUG
+	const long breakAllocId = ParseBreakAllocArg(argc, argv);
+	gLeakDumpMode			= ParseLeakDumpArg(argc, argv);
+	// Exit-time CRT dump often AVs under a corrupted shutdown heap; break-alloc runs at allocation time instead.
+	if (0 < breakAllocId && !gLeakDumpArgExplicit)
+		gLeakDumpMode = LeakDumpMode::Off;
+#else
+	const long breakAllocId = 0;
+#endif
+	InitializeDebugMemoryLeakDetection(breakAllocId);
 
 	// Maximum number of engine update/render cycles that a session should execute.
 	// When 0, no frame limit; run until the application requests exit, such as when the window closes.

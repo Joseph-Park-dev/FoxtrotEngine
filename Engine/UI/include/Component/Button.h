@@ -14,7 +14,7 @@
 
 #include "FTDS/Static/FTString.h"
 
-namespace D3D11
+namespace DX11
 {
 	class FTRectangle;
 }
@@ -42,7 +42,7 @@ namespace UI
 
 	public:
 		void ProcessInput(InputSystem::IInputDevice* inputDevice) override;
-		void Render(Graphics::IRenderer* renderer, Graphics::ICamera* camInst) override;
+		void Render(Renderer::IRenderer* renderer, Renderer::ICamera* camInst) override;
 
 	public:
 		explicit Button(Common::IActor* owner);
@@ -55,19 +55,19 @@ namespace UI
 		void LoadProperties(std::ifstream& ifs) override;
 
 	private:
-		D3D11::FTRectangle*	 mDebugRect;
+		DX11::FTRectangle*	 mDebugRect;
 		bool				 mInteractable;
 		bool				 mHovered;
 		bool				 mPressed;
 
 	private:
-		bool			 Contains(Graphics::ICamera* camera, InputSystem::IInputDevice* inputDevice) const;
-		Math::FTVector2	 WorldSize(Graphics::ICamera* camera) const;
-		void			 UpdateDebugShapes(Math::FTVector3 pos, Math::FTVector3 rot, Math::FTVector3 scale, Graphics::ICamera* cameraInst);
+		bool			 Contains(Renderer::ICamera* camera, InputSystem::IInputDevice* inputDevice) const;
+		Math::FTVector2	 WorldSize(Renderer::ICamera* camera) const;
+		void			 UpdateDebugShapes(Math::FTVector3 pos, Math::FTVector3 rot, Math::FTVector3 scale, Renderer::ICamera* cameraInst);
 
 #ifdef FOXTROT_EDITOR
 	public:
-		void EditorRender(Graphics::IRenderer* renderer, Graphics::ICamera* camInst) override;
+		void EditorRender(Renderer::IRenderer* renderer, Renderer::ICamera* camInst) override;
 		void EditorUIUpdate() override;
 #endif
 	};

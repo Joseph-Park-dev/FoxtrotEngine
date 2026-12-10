@@ -1,7 +1,7 @@
 #pragma once
 #include "FTMath.h"
 
-namespace D3D11
+namespace DX11
 {
 	struct TextVertex
 	{
@@ -29,4 +29,4 @@ namespace D3D11
 		Math::FTVector4 color;
 		Math::FTVector4 texCoord;
 	};
-} // namespace D3D11
+} // namespace DX11

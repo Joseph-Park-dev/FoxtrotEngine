@@ -4,7 +4,7 @@
 
 namespace Editor
 {
-	using namespace D3D11;
+	using namespace DX11;
 
 	EditorShapes::EditorShapes()
 		: mCamRect(nullptr)
@@ -23,7 +23,7 @@ namespace Editor
 		mCamRect = rect;
 	}
 
-	void EditorShapes::RenderCamRect(D3D11Renderer* renderer)
+	void EditorShapes::RenderCamRect(DX11Renderer* renderer)
 	{
 		if (!mCamRect)
 			return;

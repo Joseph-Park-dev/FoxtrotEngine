@@ -25,7 +25,7 @@ Engine/
 ```
 
 Main produces `Game.exe` in Debug/Release and `FoxtrotEditor.exe` in
-Foxtrot_Editor_Debug. D3D11 produces **FoxtrotD3D11.dll**, avoiding a filename/import
+Foxtrot_Editor_Debug. D3D11 produces **FoxtrotDX11.dll**, avoiding a filename/import
 library collision with Windows' `d3d11.dll`/`d3d11.lib`.
 Editor is excluded from normal Debug/Release solution builds.
 
@@ -41,8 +41,8 @@ Arrows below mean binary imports (consumer -> provider):
 
 ```
 EngineRuntime.dll -> Core.dll
-FoxtrotD3D11.dll  -> EngineRuntime.dll, Core.dll
-Editor.dll       -> FoxtrotD3D11.dll, EngineRuntime.dll, Core.dll
+FoxtrotDX11.dll  -> EngineRuntime.dll, Core.dll
+Editor.dll       -> FoxtrotDX11.dll, EngineRuntime.dll, Core.dll
 Game.dll         -> Core.dll
 Game.exe / FoxtrotEditor.exe -> no engine DLL imports
 ```
@@ -59,13 +59,13 @@ Runtime loading/ownership arrows (the EXE owns all handles):
 ```
 Main::ModuleHost --LoadLibraryExW--> Core.dll
                 --LoadLibraryExW--> EngineRuntime.dll
-                --LoadLibraryExW--> FoxtrotD3D11.dll
+                --LoadLibraryExW--> FoxtrotDX11.dll
                 --LoadLibraryExW--> Game.dll
                 --LoadLibraryExW--> Editor.dll (editor configuration)
 ```
 
 Core must never import Runtime, graphics, editor, input or game implementations.
-Runtime must never link FoxtrotD3D11.lib, Editor.lib or Game.lib. D3D11 must never
+Runtime must never link FoxtrotDX11.lib, Editor.lib or Game.lib. D3D11 must never
 link Editor.lib or Game.lib. Game must not include concrete renderer/editor types.
 Editor deliberately knows the backend for tooling; this is a compatibility boundary,
 not a backend-independent editor API.

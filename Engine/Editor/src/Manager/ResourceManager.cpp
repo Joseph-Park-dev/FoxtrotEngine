@@ -18,13 +18,13 @@
 // namespace Editor
 //{
 //	using namespace Core;
-//	using namespace D3D11;
+//	using namespace DX11;
 //	// Number of attempts to load resources aborted during the last loading.
 //	constexpr size_t MAX_ABORTED_COUNT = 50;
 //
 //	void ResourceManager::SaveResourcesToChunk(std::ofstream& ofs)
 //	{
-//		D3D11::ResourceManager* D3D11Res = mGetD3D11ResManagerFunc();
+//		DX11::ResourceManager* D3D11Res = mGetDX11ResManagerFunc();
 //
 //		FileIOHelper::BeginDataPackSave(ofs, Core::ChunkKey::RESOURCE_DATA);
 //
@@ -32,29 +32,29 @@
 //		SaveResource<Core::FTPremade>(mCoreRes, ofs);
 //		FileIOHelper::EndDataPackSave(ofs, Core::ChunkKey::FTPremade::FT_PREMADE);
 //
-//		FileIOHelper::BeginDataPackSave(ofs, D3D11::ChunkKey::FTFont::FTFONT);
+//		FileIOHelper::BeginDataPackSave(ofs, DX11::ChunkKey::FTFont::FTFONT);
 //		SaveResource<FTFont>(D3D11Res, ofs);
-//		FileIOHelper::EndDataPackSave(ofs, D3D11::ChunkKey::FTFont::FTFONT);
+//		FileIOHelper::EndDataPackSave(ofs, DX11::ChunkKey::FTFont::FTFONT);
 //
-//		FileIOHelper::BeginDataPackSave(ofs, D3D11::ChunkKey::FTSpineAnimation::FT_SPINE_ANIMATION);
+//		FileIOHelper::BeginDataPackSave(ofs, DX11::ChunkKey::FTSpineAnimation::FT_SPINE_ANIMATION);
 //		SaveResource<FTSpineAnimation>(D3D11Res, ofs);
-//		FileIOHelper::EndDataPackSave(ofs, D3D11::ChunkKey::FTSpineAnimation::FT_SPINE_ANIMATION);
+//		FileIOHelper::EndDataPackSave(ofs, DX11::ChunkKey::FTSpineAnimation::FT_SPINE_ANIMATION);
 //
-//		FileIOHelper::BeginDataPackSave(ofs, D3D11::ChunkKey::FTSpriteAnimation::FT_SPRITE_ANIMATION);
+//		FileIOHelper::BeginDataPackSave(ofs, DX11::ChunkKey::FTSpriteAnimation::FT_SPRITE_ANIMATION);
 //		SaveResource<FTSpriteAnimation>(D3D11Res, ofs);
-//		FileIOHelper::EndDataPackSave(ofs, D3D11::ChunkKey::FTSpriteAnimation::FT_SPRITE_ANIMATION);
+//		FileIOHelper::EndDataPackSave(ofs, DX11::ChunkKey::FTSpriteAnimation::FT_SPRITE_ANIMATION);
 //
-//		FileIOHelper::BeginDataPackSave(ofs, D3D11::ChunkKey::FTTileMap::FT_TILEMAP);
+//		FileIOHelper::BeginDataPackSave(ofs, DX11::ChunkKey::FTTileMap::FT_TILEMAP);
 //		SaveResource<FTTileMap>(D3D11Res, ofs);
-//		FileIOHelper::EndDataPackSave(ofs, D3D11::ChunkKey::FTTileMap::FT_TILEMAP);
+//		FileIOHelper::EndDataPackSave(ofs, DX11::ChunkKey::FTTileMap::FT_TILEMAP);
 //
-//		FileIOHelper::BeginDataPackSave(ofs, D3D11::ChunkKey::FTTexture::FT_TEXTURE);
+//		FileIOHelper::BeginDataPackSave(ofs, DX11::ChunkKey::FTTexture::FT_TEXTURE);
 //		SaveResource<FTSprite>(D3D11Res, ofs);
-//		FileIOHelper::EndDataPackSave(ofs, D3D11::ChunkKey::FTTexture::FT_TEXTURE);
+//		FileIOHelper::EndDataPackSave(ofs, DX11::ChunkKey::FTTexture::FT_TEXTURE);
 //
-//		FileIOHelper::BeginDataPackSave(ofs, D3D11::ChunkKey::FTMeshGroup::FT_MESH_GROUP);
+//		FileIOHelper::BeginDataPackSave(ofs, DX11::ChunkKey::FTMeshGroup::FT_MESH_GROUP);
 //		SaveResource<FTMeshGroup>(D3D11Res, ofs);
-//		FileIOHelper::EndDataPackSave(ofs, D3D11::ChunkKey::FTMeshGroup::FT_MESH_GROUP);
+//		FileIOHelper::EndDataPackSave(ofs, DX11::ChunkKey::FTMeshGroup::FT_MESH_GROUP);
 //
 //		// FileIOHelper::BeginDataPackSave(ofs, Core::ChunkKey::Sound::SOUND);
 //		// SaveResource<Sound>(ofs);
@@ -126,13 +126,13 @@
 //	//	Common::FTDS::String path(filePath);
 //	//	size_t		 type = GetCoreTypeIdx(path);
 //
-//	//	D3D11Resource* res = nullptr;
+//	//	DX11Resource* res = nullptr;
 //	//	printf("Loading file... %s\n", filePath);
 //
 //	//	switch (type)
 //	//	{
 //	//		// Loads Graphics resource.
-//	//		case D3D11::ResType::TEXTURE:
+//	//		case DX11::ResType::TEXTURE:
 //	//		{
 //	//			Common::FTDS::String  fileName = ExtractFileName(path.C_Str());
 //	//			FTResourceDef resDef{ fileName, path };
@@ -141,24 +141,24 @@
 //	//			res = tex;
 //	//			break;
 //	//		}
-//	//		case D3D11::ResType::SPRITE_ANIMATION:
+//	//		case DX11::ResType::SPRITE_ANIMATION:
 //	//			res = LoadResource<FTSpriteAnimation>(path, mRenderer);
 //	//			break;
-//	//		case D3D11::ResType::SPINE_ANIMATION:
+//	//		case DX11::ResType::SPINE_ANIMATION:
 //	//			res = LoadResource<FTSpineAnimation>(path, mRenderer);
 //	//			break;
-//	//		case D3D11::ResType::MESH_GROUP:
+//	//		case DX11::ResType::MESH_GROUP:
 //	//			res = LoadResource<FTMeshGroup>(path, mRenderer);
 //	//			break;
-//	//		case D3D11::ResType::FONT:
+//	//		case DX11::ResType::FONT:
 //	//			res = LoadResource<FTFont>(path, mRenderer);
 //	//			break;
-//	//		case D3D11::ResType::TILEMAP:
+//	//		case DX11::ResType::TILEMAP:
 //	//			res = LoadResource<FTTileMap>(path, mRenderer);
 //	//			break;
 //
 //	//		// Filters out the rest of file types.
-//	//		case D3D11::ResType::UNSUPPORTED:
+//	//		case DX11::ResType::UNSUPPORTED:
 //	//			printf("File %s is unsupported\n", filePath);
 //	//			return;
 //	//		default:
@@ -184,7 +184,7 @@
 //	//	size_t							packCount = resPack.first;
 //
 //	//	ResArray* mCoreRes = mGetCoreResManagerFunc()->GetResArray();
-//	//	ResArray* d3d11Res = mGetD3D11ResManagerFunc()->GetResArray();
+//	//	ResArray* d3d11Res = mGetDX11ResManagerFunc()->GetResArray();
 //
 //	//	std::pair<size_t, Common::FTDS::String>
 //	//		desc = FileIOHelper::BeginDataPackLoad(ifs, Core::ChunkKey::FTText::FT_TEXT);
@@ -199,22 +199,22 @@
 //	//	/*	desc = FileIOHelper::BeginDataPackLoad(ifs, Core::ChunkKey::Sound::SOUND);
 //	//		LoadDummyResource<Sound>(ifs, desc.first);*/
 //
-//	//	desc = FileIOHelper::BeginDataPackLoad(ifs, D3D11::ChunkKey::FTMeshGroup::FT_MESH_GROUP);
+//	//	desc = FileIOHelper::BeginDataPackLoad(ifs, DX11::ChunkKey::FTMeshGroup::FT_MESH_GROUP);
 //	//	LoadDummyResource<FTMeshGroup>(ifs, d3d11Res, desc.first);
 //
-//	//	desc = FileIOHelper::BeginDataPackLoad(ifs, D3D11::ChunkKey::FTTexture::FT_TEXTURE);
+//	//	desc = FileIOHelper::BeginDataPackLoad(ifs, DX11::ChunkKey::FTTexture::FT_TEXTURE);
 //	//	LoadDummyResource<FTSprite>(ifs, d3d11Res, desc.first);
 //
-//	//	desc = FileIOHelper::BeginDataPackLoad(ifs, D3D11::ChunkKey::FTTileMap::FT_TILEMAP);
+//	//	desc = FileIOHelper::BeginDataPackLoad(ifs, DX11::ChunkKey::FTTileMap::FT_TILEMAP);
 //	//	LoadDummyResource<FTTileMap>(ifs, d3d11Res, desc.first);
 //
-//	//	desc = FileIOHelper::BeginDataPackLoad(ifs, D3D11::ChunkKey::FTSpriteAnimation::FT_SPRITE_ANIMATION);
+//	//	desc = FileIOHelper::BeginDataPackLoad(ifs, DX11::ChunkKey::FTSpriteAnimation::FT_SPRITE_ANIMATION);
 //	//	LoadDummyResource<FTSpriteAnimation>(ifs, d3d11Res, desc.first);
 //
-//	//	desc = FileIOHelper::BeginDataPackLoad(ifs, D3D11::ChunkKey::FTSpineAnimation::FT_SPINE_ANIMATION);
+//	//	desc = FileIOHelper::BeginDataPackLoad(ifs, DX11::ChunkKey::FTSpineAnimation::FT_SPINE_ANIMATION);
 //	//	LoadDummyResource<FTSpineAnimation>(ifs, d3d11Res, desc.first);
 //
-//	//	desc = FileIOHelper::BeginDataPackLoad(ifs, D3D11::ChunkKey::FTFont::FTFONT);
+//	//	desc = FileIOHelper::BeginDataPackLoad(ifs, DX11::ChunkKey::FTFont::FTFONT);
 //	//	LoadDummyResource<FTFont>(ifs, d3d11Res, desc.first);
 //
 //	//	desc = FileIOHelper::BeginDataPackLoad(ifs, Core::ChunkKey::FTPremade::FT_PREMADE);
@@ -251,7 +251,7 @@
 //			EditorChunkLoader::GetInstance()->LoadChunk(PATH_CHUNK);
 //		}
 //
-//		// DisplayLoadedResources<D3D11PSO>("PSOs", GetPSOs());
+//		// DisplayLoadedResources<DX11PSO>("PSOs", GetPSOs());
 //		// DisplayLoadedResources<FTSprite>("Sprites", GetSprites());
 //		// DisplayLoadedResources<FTTileMap>("Tilemaps", GetTileMaps());
 //		// DisplayLoadedResources<FTPremade>("Premades", GetPremades());
@@ -296,7 +296,7 @@
 //			return Core::ResType::UNSUPPORTED;
 //	}
 //
-//	size_t ResourceManager::GetD3D11TypeIdx(Common::FTDS::String& fileName)
+//	size_t ResourceManager::GetDX11TypeIdx(Common::FTDS::String& fileName)
 //	{
 //		size_t length = 0;
 //		if (fileName.RFind(".") < 0)
@@ -307,43 +307,43 @@
 //		format.SubStr(fileName.RFind("."), length);
 //
 //		if (StrContains(Common::FileTypes::TEXTURE, format))
-//			return D3D11::ResType::TEXTURE;
+//			return DX11::ResType::TEXTURE;
 //		else if (StrContains(Common::FileTypes::TILEMAP, format))
-//			return D3D11::ResType::TILEMAP;
+//			return DX11::ResType::TILEMAP;
 //		else if (StrContains(Common::FileTypes::MESH, format))
-//			return D3D11::ResType::MESH_GROUP;
+//			return DX11::ResType::MESH_GROUP;
 //
 //		else if (StrContains(Common::FileTypes::SPRITE_ANIMATION, format))
-//			return D3D11::ResType::SPRITE_ANIMATION;
+//			return DX11::ResType::SPRITE_ANIMATION;
 //
 //		else if (StrContains(Common::FileTypes::SPINE_ANIMATION, format))
-//			return D3D11::ResType::SPINE_ANIMATION;
+//			return DX11::ResType::SPINE_ANIMATION;
 //
 //		else if (StrContains(Common::FileTypes::SHADER_META, format))
-//			return D3D11::ResType::SHADER_META;
+//			return DX11::ResType::SHADER_META;
 //
 //		else if (StrContains(Common::FileTypes::SHADER, format))
 //
 //			if (fileName.Contains(Common::FileTypes::VERTEX_SHADER))
-//				return D3D11::ResType::VERTEX_SHADER;
+//				return DX11::ResType::VERTEX_SHADER;
 //			else if (fileName.Contains(Common::FileTypes::PIXEL_SHADER))
-//				return D3D11::ResType::PIXEL_SHADER;
+//				return DX11::ResType::PIXEL_SHADER;
 //			else if (fileName.Contains(Common::FileTypes::GEOMETRY_SHADER))
-//				return D3D11::ResType::GEOMETRY_SHADER;
+//				return DX11::ResType::GEOMETRY_SHADER;
 //			else
-//				return D3D11::ResType::UNSUPPORTED;
+//				return DX11::ResType::UNSUPPORTED;
 //
 //		else if (StrContains(Common::FileTypes::FONT, format))
-//			return D3D11::ResType::FONT;
+//			return DX11::ResType::FONT;
 //
 //		else
-//			return D3D11::ResType::UNSUPPORTED;
+//			return DX11::ResType::UNSUPPORTED;
 //	}
 //
 //	ResourceManager::ResourceManager()
 //	{
 //		mCoreRes  = Core::GetFunc<Core::GET_RES_MANAGER_INST>(Common::DLLPath::CORE_EDITOR, Core::GET_RES_FUNC)();
-//		mD3D11Res = Core::GetFunc<D3D11::GET_RES_MANAGER_INST>(Common::DLLPath::D3D11_EDITOR, Core::GET_RES_FUNC)();
+//		mD3D11Res = Core::GetFunc<DX11::GET_RES_MANAGER_INST>(Common::DLLPath::DX11_EDITOR, Core::GET_RES_FUNC)();
 //	}
 //
 //	ResourceManager::~ResourceManager()

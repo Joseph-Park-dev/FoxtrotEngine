@@ -24,9 +24,9 @@ namespace Core
 	class FTPremade;
 } // namespace Core
 
-namespace D3D11
+namespace DX11
 {
-	class D3D11Renderer;
+	class DX11Renderer;
 }
 
 namespace Editor
@@ -198,7 +198,7 @@ namespace Editor
 		// void EditorUpdate(float deltaTime);
 
 		//// Renders editor specific features -> this will be omitted from the produced game.
-		// void EditorRender(D3D11::D3D11Renderer* renderer);
+		// void EditorRender(DX11::DX11Renderer* renderer);
 
 	public:
 		/// @brief Builds the editor controls for inspecting and modifying this object's state.

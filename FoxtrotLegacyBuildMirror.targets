@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+	<PropertyGroup>
+		<FoxtrotLegacyBuildDir Condition="'$(FoxtrotLegacyBuildDir)' == ''">$(MSBuildThisFileDirectory)build\$(Platform)\$(Configuration)\</FoxtrotLegacyBuildDir>
+	</PropertyGroup>
+	<Target Name="FoxtrotMirrorLegacyBuildOutput"
+			AfterTargets="Build"
+			Condition="'$(FoxtrotBuildOutputRoot)' != '' and Exists('$(TargetPath)') and ('$(TargetExt)' == '.dll' or '$(TargetExt)' == '.exe')">
+		<MakeDir Directories="$(FoxtrotLegacyBuildDir)" />
+		<Copy SourceFiles="$(TargetPath)" DestinationFiles="$(FoxtrotLegacyBuildDir)$(TargetFileName)" SkipUnchangedFiles="true" />
+		<Copy SourceFiles="$(TargetDir)$(TargetName).pdb"
+			  DestinationFiles="$(FoxtrotLegacyBuildDir)$(TargetName).pdb"
+			  SkipUnchangedFiles="true"
+			  Condition="Exists('$(TargetDir)$(TargetName).pdb')" />
+	</Target>
+</Project>

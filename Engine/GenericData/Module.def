@@ -1,0 +1,11 @@
+EXPORTS
+    FtGetModuleAPI
+    CreatePlugin
+    SetResourceFactory
+    GetCSV
+    GetJSON
+    GetText
+    GetJSONs
+    GetTexts
+    GetCSVs
+    LoadReferencedResourcesFromCorePack

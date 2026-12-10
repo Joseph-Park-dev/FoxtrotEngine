@@ -108,7 +108,7 @@ namespace Physics2D
 		(void)deltaTime;
 	}
 
-	void CircleCollider2D::EditorRender(Graphics::IRenderer* renderer, Graphics::ICamera* camInst)
+	void CircleCollider2D::EditorRender(Renderer::IRenderer* renderer, Renderer::ICamera* camInst)
 	{
 		(void)renderer;
 		(void)camInst;

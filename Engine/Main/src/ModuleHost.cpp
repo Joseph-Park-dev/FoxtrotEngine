@@ -1,4 +1,5 @@
 #include "ModuleHost.h"
+#include "FileSystem/DLLPath.h"
 #include "Foxtrot/Runtime/RuntimeApi.h"
 #include <cstring>
 #include <cstdio>
@@ -22,7 +23,8 @@ namespace
 {
 	bool IsPinnedModule(const char* name)
 	{
-		return !name || std::strcmp(name, "Core") == 0 || std::strcmp(name, "EngineRuntime") == 0 || std::strcmp(name, "Editor") == 0 || std::strcmp(name, "FoxtrotD3D11") == 0 || std::strcmp(name, "D3D11") == 0;
+		return !name || std::strcmp(name, "Core") == 0 || std::strcmp(name, "EngineRuntime") == 0 || std::strcmp(name, "Editor") == 0
+			|| Common::DLLPath::IsGraphicsPluginId(name);
 	}
 
 	bool IsAbsoluteModulePath(const wchar_t* file)
@@ -78,10 +80,12 @@ const Foxtrot::ModuleAPI* ModuleHost::Find(const char* name) const noexcept
 /// @return Borrowed module descriptor, valid until Shutdown() or host destruction.
 /// @pre file and expectedName must be valid null-terminated strings.
 /// @throws std::runtime_error If loading, ABI validation, or module initialization fails.
-const Foxtrot::ModuleAPI* ModuleHost::Load(const wchar_t* file, const char* expectedName)
+const Foxtrot::ModuleAPI* ModuleHost::Load(const wchar_t* file, const char* expectedName, const char* entryExportName)
 {
 	if (auto existing = Find(expectedName))
 		return existing;
+	if (!entryExportName || !entryExportName[0])
+		entryExportName = "FtGetModuleAPI";
 
 	// An absolute path is a project plugin. A relative path is a DLL beside the executable.
 	auto			   e	= std::make_unique<Entry>();
@@ -89,13 +93,24 @@ const Foxtrot::ModuleAPI* ModuleHost::Load(const wchar_t* file, const char* expe
 	e->File					= path;
 	e->Handle				= LoadLibraryExW(path.c_str(), nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
 	if (!e->Handle)
-		throw std::runtime_error(std::string("Cannot load ") + expectedName + " (Win32 " + std::to_string(GetLastError()) + ")");
+	{
+		const DWORD win32 = GetLastError();
+		std::string message = std::string("Cannot load ") + expectedName + " (Win32 " + std::to_string(win32) + ")";
+		if (win32 == ERROR_MOD_NOT_FOUND)
+			message += ". Place the DLL beside the executable or rebuild the Foxtrot_Editor_Debug output under FoxtrotEngine\\Builds.";
+		else if (win32 == ERROR_PROC_NOT_FOUND)
+			message +=
+				". Game.dll is out of date with Core.dll (common after the Graphics-to-Renderer ABI change). Rebuild the project "
+				"Game.dll from the open game solution (Foxtrot_Editor_Debug|x64), or copy the fresh Game.dll from "
+				"FoxtrotEngine\\Builds\\x64\\Foxtrot_Editor_Debug beside FoxtrotEditor.exe. Remove stale EngineRuntime.dll if present.";
+		throw std::runtime_error(message);
+	}
 
 	// Initializing Module as an entry, feeding API data.
 	try
 	{
 		// Getting a function ptr that fetches API from the module.
-		auto get = reinterpret_cast<Foxtrot::GetModuleAPI>(GetProcAddress(e->Handle, "FtGetModuleAPI"));
+		auto get = reinterpret_cast<Foxtrot::GetModuleAPI>(GetProcAddress(e->Handle, entryExportName));
 
 		// Assigning API values into the entry.
 		if (!get || get(Foxtrot::ModuleAbi, sizeof(e->API), &e->API) != Foxtrot::Status::Ok)

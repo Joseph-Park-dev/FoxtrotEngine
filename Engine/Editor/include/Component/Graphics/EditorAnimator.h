@@ -19,7 +19,7 @@
 namespace Editor
 {
 	class EditorAnimator :
-		public IEditorComponent <D3D11::Animator>
+		public IEditorComponent <DX11::Animator>
 	{
 
 	};

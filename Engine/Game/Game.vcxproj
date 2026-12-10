@@ -46,22 +46,17 @@
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>
-      <AdditionalIncludeDirectories>$(ProjectDir)include;$(SolutionDir)Engine\EngineRuntime\include;$(SolutionDir)Engine\Math\include;$(SolutionDir)Engine\Graphics\include;$(SolutionDir)Engine\InputSystem\include;$(SolutionDir)Engine\D3D11\include;$(SolutionDir)Engine\Physics2D\include;$(SolutionDir)Engine\Sound\include;$(SolutionDir)third_party\box2d\include;$(SolutionDir)third_party\spine-runtimes\spine-cpp\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(SolutionDir)Engine\Core\include;$(SolutionDir)Engine\Core\include\ResourceSystem;$(SolutionDir)Engine\Core\include\Debugging;$(SolutionDir)Engine\Math\include;$(SolutionDir)Engine\Renderer\include;$(SolutionDir)Engine\InputSystem\include;$(SolutionDir)Engine\DX11Renderer\include;$(SolutionDir)Engine\Physics2D\include;$(SolutionDir)Engine\Sound\include;$(SolutionDir)third_party\box2d\include;$(SolutionDir)third_party\spine-runtimes\spine-cpp\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>MATH_STATIC;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <Link>
       <ModuleDefinitionFile>$(ProjectDir)Module.def</ModuleDefinitionFile>
-      <AdditionalDependencies>EngineRuntime.lib;Physics2D.lib;Sound.lib;Math.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>Core.lib;Physics2D.lib;Sound.lib;Math.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <SubSystem>Console</SubSystem>
       <ProgramDatabaseFile Condition="'$(HotReloadId)' != ''">$(IntDir)Game-$(HotReloadId).pdb</ProgramDatabaseFile>
-      <AdditionalLibraryDirectories>$(SolutionDir)Engine\Physics2D\build\$(Platform)\$(Configuration);$(SolutionDir)Engine\Sound\build\$(Platform)\$(Configuration);$(SolutionDir)build\$(Platform)\$(Configuration);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="include\Move\Move.cpp" />
-    <ClCompile Include="src\Bullet\Bullet.cpp" />
-    <ClCompile Include="src\Henry\Henry.cpp" />
-    <ClCompile Include="src\Spin.cpp" />
     <ClCompile Include="src\GameModule.cpp" />
     <ClCompile Include="src\Script.cpp" />
   </ItemGroup>
@@ -76,9 +71,6 @@
   <ItemGroup>
     <ProjectReference Include="..\Core\Core.vcxproj">
       <Project>{cce9835e-f788-4b51-930b-d7805ac1e2a0}</Project>
-    </ProjectReference>
-    <ProjectReference Include="..\EngineRuntime\EngineRuntime.vcxproj">
-      <Project>{B9E4C0BB-30E3-4D40-A0ED-46084649AE62}</Project>
     </ProjectReference>
     <ProjectReference Include="..\Physics2D\Physics2D.vcxproj">
       <Project>{b1ae5aad-3b5a-4022-aa80-9a6e465933fa}</Project>

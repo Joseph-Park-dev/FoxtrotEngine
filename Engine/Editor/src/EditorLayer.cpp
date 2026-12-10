@@ -1,4 +1,4 @@
-#include "Renderer/D3D11Renderer.h"
+#include "Renderer/DX11Renderer.h"
 #include "ChunkLoader.h"
 // ----------------------------------------------------------------
 // Foxtrot Engine 2D
@@ -204,11 +204,11 @@ namespace Editor
 		if (content.x > 0 && content.y > 0)
 		{
 			const ImVec2 size(static_cast<float>(static_cast<int>(content.x)), static_cast<float>(static_cast<int>(content.y)));
-			auto*		 area = editorWin->GetRenderArea();
+			auto* area = static_cast<DX11::FTRectArea*>(editorWin->GetRenderArea());
 			if (size.x >= 1 && size.y >= 1 &&
 				(area->GetSize().x != size.x || area->GetSize().y != size.y))
 			{
-				mViewport->InitializeTexture(static_cast<D3D11::D3D11Renderer*>(renderer), size.x, size.y);
+				mViewport->InitializeTexture(static_cast<DX11::DX11Renderer*>(renderer), size.x, size.y);
 				area->Set(0.f, 0.f, size.x, size.y);
 			}
 			ImGui::Image((ImTextureID)(intptr_t)mViewport->GetViewportSRV().Get(), size);
@@ -338,7 +338,7 @@ namespace Editor
 						Editor::ChunkLoader::GetInstance()->SaveChunk(mGetChunkPathFunc()->C_Str());
 						// UIManager::GetInstance()->Reset();
 						// CollisionManager::GetInstance()->Reset();
-						D3D11::DebugShapes::GetInstance()->DeleteAll();
+						DX11::DebugShapes::GetInstance()->DeleteAll();
 						EditorShapes::GetInstance()->DeleteAll();
 						EditorSceneManager::GetInstance()->GetCurrentScene()->DeleteAll();
 
@@ -370,7 +370,7 @@ namespace Editor
 						// Clear up the scene to load the current chunk file.
 						mFocusedEditorElement = nullptr;
 						FTCore::GetInstance()->SetIsUpdating(false);
-						D3D11::DebugShapes::GetInstance()->DeleteAll();
+						DX11::DebugShapes::GetInstance()->DeleteAll();
 						EditorShapes::GetInstance()->DeleteAll();
 						// CollisionManager::GetInstance()->Reset();
 						EditorSceneManager::GetInstance()->GetCurrentScene()->DeleteAll();
@@ -384,10 +384,10 @@ namespace Editor
 			{
 				// if (mRenderer)
 				//{
-				//	if (mRenderer->GetFillMode() == D3D11::FillMode::SOLID)
+				//	if (mRenderer->GetFillMode() == DX11::FillMode::SOLID)
 				//	{
-				//		mRenderer->SetFillMode(D3D11::FillMode::WIRE_FRAME);
-				//		D3D11::ResourceManager::GetResource(D3D11::D3D11PSO::Type, )
+				//		mRenderer->SetFillMode(DX11::FillMode::WIRE_FRAME);
+				//		DX11::ResourceManager::GetResource(DX11::DX11PSO::Type, )
 				//	}
 				//	else if (renderer->GetFillMode() == FillMode::WireFrame)
 				//		renderer->SetFillMode(FillMode::Solid);
@@ -514,7 +514,7 @@ namespace Editor
 		}
 
 		if (opened[0])
-			D3D11::AnimationManager::GetInstance()->UpdateUI(&opened[0]);
+			DX11::AnimationManager::GetInstance()->UpdateUI(&opened[0]);
 		// if (opened[1])
 		//	SoundManager::GetInstance()->UpdateUI(&opened[1]);
 		// if (opened[2])
@@ -949,11 +949,20 @@ namespace Editor
 
 		std::error_code error;
 		const std::filesystem::path root(mGetProjPathFunc()->C_Str());
-		const std::filesystem::path builds = root / "Builds" / "x64" / "Foxtrot_Editor_Debug" / "Game.dll";
-		if (std::filesystem::exists(builds, error))
+		const std::filesystem::path editorGame = "Builds" / std::filesystem::path("x64") / "Foxtrot_Editor_Debug" / "Game.dll";
+		const std::filesystem::path candidates[] = {
+			root / editorGame,
+			root / "FoxtrotEngine" / editorGame,
+			root / ".." / "FoxtrotEngine" / editorGame,
+		};
+		for (const std::filesystem::path& builds : candidates)
 		{
-			path.Assign(builds.string().c_str());
-			return true;
+			if (std::filesystem::exists(builds, error))
+			{
+				path.Assign(builds.string().c_str());
+				return true;
+			}
+			error.clear();
 		}
 
 		const std::filesystem::path plugins = root / "Plugins" / "Game.dll";
@@ -1125,7 +1134,7 @@ namespace Editor
 			Editor::ChunkLoader::GetInstance()->DeleteCopiedChunk();
 			FTCore::GetInstance()->SetIsUpdating(false);
 		}
-		D3D11::DebugShapes::GetInstance()->DeleteAll();
+		DX11::DebugShapes::GetInstance()->DeleteAll();
 		EditorShapes::GetInstance()->DeleteAll();
 		if (EditorScene* scene = EditorSceneManager::GetInstance()->GetEditorScene())
 			scene->DeleteAll();
@@ -1170,9 +1179,9 @@ namespace Editor
 			return;
 		}
 
+		const Common::FileIOHelper::BufferedLoadScope loadScope(ifs);
 		Common::FileIOHelper::BeginDataPackLoad(ifs, ConfigKey::GUI);
 		Common::FileIOHelper::LoadFloat(ifs, io.FontGlobalScale);
-		Common::FileIOHelper::EndBufferedLoad(ifs);
 	}
 
 	/// @brief Submits this object's graphics work for the current frame.
@@ -1223,6 +1232,7 @@ namespace Editor
 		, mInfoType(InfoType::None)
 		, mFileMenuEvent(FileMenuEvents::None)
 		, mPluginManagerOpen(false)
+		, mGameDllCommandPathsReady(false)
 		, mPluginStatus()
 		, mVisualStudioProject()
 		, mEditorPlugins(DBG_NEW Common::FTDS::DynamicArray<EditorPluginModule*>(8))

@@ -9,7 +9,7 @@
 namespace Editor
 {
 	class EditorSpineAnimator :
-		public IEditorComponent<D3D11::SpineAnimator>
+		public IEditorComponent<DX11::SpineAnimator>
 	{
 
 	};

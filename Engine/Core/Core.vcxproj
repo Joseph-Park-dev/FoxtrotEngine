@@ -43,8 +43,8 @@
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>
-      <AdditionalIncludeDirectories>$(SolutionDir)Engine\Core\include;$(SolutionDir)Engine\Core\include\ResourceSystem;$(SolutionDir)Engine\Math\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>FT_CORE_EXPORTS;MATH_STATIC;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(SolutionDir)Engine\Core\include;$(SolutionDir)Engine\Core\include\ResourceSystem;$(SolutionDir)Engine\Core\include\Debugging;$(SolutionDir)Engine\Math\include;$(SolutionDir)Engine\Renderer\include;$(SolutionDir)Engine\InputSystem\include;$(SolutionDir)Engine\GenericData\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>FT_CORE_EXPORTS;CORE_EXPORTS;MATH_STATIC;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <Link>
       <ModuleDefinitionFile>$(ProjectDir)Module.def</ModuleDefinitionFile>
@@ -52,9 +52,17 @@
       <SubSystem>Console</SubSystem>
     </Link>
   </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Foxtrot_Editor_Debug'">
+    <ClCompile>
+      <AdditionalIncludeDirectories>%(AdditionalIncludeDirectories);$(SolutionDir)Engine\Editor\include</AdditionalIncludeDirectories>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <Import Project="RuntimeSources.vcxitems" Label="Shared" />
   <ItemGroup>
     <ClCompile Include="src\CoreApi.cpp" />
     <ClCompile Include="src\FileSystem\FileIOHelper.cpp" />
+    <ClCompile Include="src\ResourceSystem\FTResource.cpp" />
+    <ClInclude Include="include\Component\IComponent.h" />
     <ClInclude Include="include\Debugging\DebugFuncs.h" />
     <ClInclude Include="include\Debugging\DebugMemAlloc.h" />
     <ClInclude Include="include\FileSystem\BufferSizes.h" />
@@ -98,7 +106,6 @@
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>
-    <None Include="src\ResourceSystem\FTResource.cpp" />
     <None Include="src\FTDS\Dynamic\RecordNode" />
     <None Include="include\FTDS\Dynamic\RecordNode" />
   </ItemGroup>

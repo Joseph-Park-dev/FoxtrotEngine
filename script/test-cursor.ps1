@@ -11,7 +11,7 @@ if (!$installation) { throw 'Visual Studio C++ is required.' }
 $msbuild = Join-Path $installation 'MSBuild\Current\Bin\MSBuild.exe'
 & $msbuild (Join-Path $solutionRoot 'tests\CursorRegression.vcxproj') /m:2 /nologo /v:quiet "/p:Configuration=$Configuration" "/p:Platform=$nativePlatform" "/p:SolutionDir=$solutionRoot\"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-$binaryDirectory = Join-Path $solutionRoot "build\$nativePlatform\$Configuration"
+$binaryDirectory = Join-Path $solutionRoot "Builds\$nativePlatform\$Configuration"
 $outputLog = Join-Path $binaryDirectory 'cursor.stdout.log'
 $errorLog = Join-Path $binaryDirectory 'cursor.stderr.log'
 $process = Start-Process -FilePath (Join-Path $binaryDirectory 'CursorRegression.exe') -WorkingDirectory $binaryDirectory -WindowStyle Hidden -PassThru -RedirectStandardOutput $outputLog -RedirectStandardError $errorLog

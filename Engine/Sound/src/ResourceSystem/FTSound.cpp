@@ -8,6 +8,7 @@
 
 #include "pch.h"
 #include "ResourceSystem/FTSound.h"
+#include "ResourceSystem/FTResource.h"
 
 #include "Plugin/Sound.h"
 #include "Debugging/DebugFuncs.h"
@@ -29,6 +30,22 @@ namespace Sound
 		if (!engine || !mWave || mWave->mSampleCount == 0)
 			return;
 		engine->play(*mWave);
+	}
+
+	void FTSound::Stop()
+	{
+		SoLoud::Soloud* engine = GetSoloud();
+		if (!engine)
+			return;
+		engine->stopAll();
+	}
+
+	void FTSound::SetVolume(float volume)
+	{
+		SoLoud::Soloud* engine = GetSoloud();
+		if (!engine)
+			return;
+		engine->setGlobalVolume(volume);
 	}
 
 	FTSound::FTSound(Common::FTResourceDef& resDef, void* userData)

@@ -40,31 +40,22 @@
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <PropertyGroup>
     <TargetName>UI</TargetName>
-    <OutDir>$(ProjectDir)build\$(Platform)\$(Configuration)\</OutDir>
-    <IntDir>$(ProjectDir)build\$(Platform)\$(Configuration)\obj\</IntDir>
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>
-      <AdditionalIncludeDirectories>$(ProjectDir)include;$(SolutionDir)Engine\D3D11\include;$(SolutionDir)Engine\EngineRuntime\include;$(SolutionDir)Engine\Core\include;$(SolutionDir)Engine\Core\include\ResourceSystem;$(SolutionDir)Engine\Core\include\Debugging;$(SolutionDir)Engine\GenericData\include;$(SolutionDir)Engine\Math\include;$(SolutionDir)Engine\Graphics\include;$(SolutionDir)Engine\InputSystem\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(SolutionDir)Engine\DX11Renderer\include;$(SolutionDir)Engine\Core\include;$(SolutionDir)Engine\Core\include\ResourceSystem;$(SolutionDir)Engine\Core\include\Debugging;$(SolutionDir)Engine\GenericData\include;$(SolutionDir)Engine\Math\include;$(SolutionDir)Engine\Renderer\include;$(SolutionDir)Engine\InputSystem\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>UI_EXPORTS;MATH_STATIC;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
     </ClCompile>
     <Link>
       <ModuleDefinitionFile>$(ProjectDir)Module.def</ModuleDefinitionFile>
-      <AdditionalLibraryDirectories>$(SolutionDir)build\$(Platform)\$(Configuration);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <AdditionalDependencies>Math.lib;FoxtrotD3D11.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>Math.lib;FoxtrotDX11.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <SubSystem>Console</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <ProgramDatabaseFile>$(OutDir)$(TargetName).pdb</ProgramDatabaseFile>
       <ImportLibrary>$(OutDir)$(TargetName).lib</ImportLibrary>
     </Link>
-    <PostBuildEvent>
-      <Command>if not exist "$(SolutionDir)build\$(Platform)\$(Configuration)\" mkdir "$(SolutionDir)build\$(Platform)\$(Configuration)\"
-copy /Y "$(TargetPath)" "$(SolutionDir)build\$(Platform)\$(Configuration)\"
-copy /Y "$(TargetDir)$(TargetName).lib" "$(SolutionDir)build\$(Platform)\$(Configuration)\"
-copy /Y "$(TargetDir)$(TargetName).pdb" "$(SolutionDir)build\$(Platform)\$(Configuration)\"</Command>
-    </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="src\Component\Button.cpp" />
@@ -106,10 +97,7 @@ copy /Y "$(TargetDir)$(TargetName).pdb" "$(SolutionDir)build\$(Platform)\$(Confi
     <ProjectReference Include="..\Core\Core.vcxproj">
       <Project>{cce9835e-f788-4b51-930b-d7805ac1e2a0}</Project>
     </ProjectReference>
-    <ProjectReference Include="..\EngineRuntime\EngineRuntime.vcxproj">
-      <Project>{B9E4C0BB-30E3-4D40-A0ED-46084649AE62}</Project>
-    </ProjectReference>
-    <ProjectReference Include="..\D3D11\D3D11.vcxproj">
+    <ProjectReference Include="..\DX11Renderer\DX11Renderer.vcxproj">
       <Project>{95944b49-be89-43df-bd3f-03d01fa7c284}</Project>
     </ProjectReference>
     <ProjectReference Include="..\Editor\Editor.vcxproj" Condition="'$(Configuration)'=='Foxtrot_Editor_Debug'">

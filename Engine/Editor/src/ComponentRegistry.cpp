@@ -15,6 +15,7 @@
 
 #include "Debugging/DebugFuncs.h"
 #include "FileSystem/DLLPath.h"
+#include "FileSystem/GraphicsPluginId.h"
 #include "FileSystem/FileIOHelper.h"
 #include "FileSystem/NullKeys.h"
 
@@ -43,8 +44,8 @@ namespace Editor
 		fileName.Append(".dll");
 
 		HMODULE module = GetModuleHandleA(fileName.C_Str());
-		if (!module && name.Equal("D3D11"))
-			module = GetModuleHandleA(Common::DLLPath::D3D11);
+		if (!module && Common::IsGraphicsPluginModuleName(name))
+			module = GetModuleHandleA(Common::DLLPath::DX11);
 		if (!module)
 			return;
 

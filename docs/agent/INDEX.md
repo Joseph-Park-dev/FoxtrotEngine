@@ -18,7 +18,7 @@
 |--------|--------|--------|-------------|
 | Core | `Engine/Core/` | Core.dll | [`modules/Core.md`](modules/Core.md) |
 | EngineRuntime | `Engine/EngineRuntime/` | EngineRuntime.dll | [`modules/EngineRuntime.md`](modules/EngineRuntime.md) |
-| D3D11 | `Engine/D3D11/` | FoxtrotD3D11.dll | [`modules/D3D11.md`](modules/D3D11.md) |
+| D3D11 | `Engine/D3D11/` | FoxtrotDX11.dll | [`modules/D3D11.md`](modules/D3D11.md) |
 | Game | `Engine/Game/` | Game.dll | *(no agent sheet — attach ARCHITECTURE § Game only)* |
 | Editor | `Engine/Editor/` | Editor.dll | [`modules/Editor.md`](modules/Editor.md) |
 | Main | `Engine/Main/` | Game.exe / FoxtrotEditor.exe | [`modules/Main.md`](modules/Main.md) |
@@ -30,7 +30,7 @@
 | Math | `Engine/Math/` | Math.lib | [`modules/Math.md`](modules/Math.md) |
 | GenericData | `Engine/GenericData/` | GenericData.lib | [`modules/GenericData.md`](modules/GenericData.md) |
 
-**Import rules (short):** Core ← everything; Runtime ← never FoxtrotD3D11/Editor/Game **libs**; Game ← Core only (+ runtime headers). Details: `docs/ARCHITECTURE.md`.
+**Import rules (short):** Core ← everything; Runtime ← never FoxtrotDX11/Editor/Game **libs**; Game ← Core only (+ runtime headers). Details: `docs/ARCHITECTURE.md`.
 
 ## Code patterns (pointers only)
 

@@ -1,3 +1,4 @@
+#include "pch.h"
 #include "FTText.h"
 
 #include "FileSystem/FileIOHelper.h"

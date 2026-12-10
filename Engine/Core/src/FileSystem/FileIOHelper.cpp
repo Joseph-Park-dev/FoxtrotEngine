@@ -92,6 +92,18 @@ namespace Common
 			return true;
 		}
 
+		void DiscardPackTree(Pack* pack)
+		{
+			if (!pack)
+				return;
+			for (PackEntry& entry : pack->Entries)
+			{
+				entry.Consumed = true;
+				if (entry.IsPack && entry.Child)
+					DiscardPackTree(entry.Child);
+			}
+		}
+
 		void PopFinishedPacks(std::ifstream& ifs)
 		{
 			std::unordered_map<std::ifstream*, StreamPacks*>&		   packs = LoadPacks();
@@ -1329,6 +1341,16 @@ namespace Common
 	void FileIOHelper::EndBufferedLoad(std::ifstream& ifs)
 	{
 		DetachStreamPacks(ifs);
+	}
+
+	void FileIOHelper::DiscardOpenBufferedPack(std::ifstream& ifs)
+	{
+		StreamPacks* state = FindPacks(ifs);
+		if (!state || state->Stack.empty())
+			return;
+
+		DiscardPackTree(state->Stack.back());
+		PopFinishedPacks(ifs);
 	}
 
 	void FileIOHelper::ReleaseAllBufferedLoads()

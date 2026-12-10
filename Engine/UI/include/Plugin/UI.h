@@ -10,7 +10,7 @@
 /// </summary>
 #pragma once
 
-namespace Graphics
+namespace Renderer
 {
 	class ICamera;
 }
@@ -25,7 +25,7 @@ namespace Common
 	class IComponent;
 }
 
-namespace D3D11
+namespace DX11
 {
 	class FTFont;
 }
@@ -63,10 +63,10 @@ namespace UI
 
 	/// @brief Returns the font pack owned by the UI plugin.
 	/// @return Borrowed font pack. Null until the plugin is created.
-	Common::ResourcePack<D3D11::FTFont>* GetFonts();
+	Common::ResourcePack<DX11::FTFont>* GetFonts();
 
 	/// @brief Returns the camera resolved during the latest UI input pass.
-	Graphics::ICamera* GetUICamera();
+	Renderer::ICamera* GetUICamera();
 	/// @brief Returns the input device resolved during the latest UI input pass.
 	InputSystem::IInputDevice* GetUIInputDevice();
 } // namespace UI

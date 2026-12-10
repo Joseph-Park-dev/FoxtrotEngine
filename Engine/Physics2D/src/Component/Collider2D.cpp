@@ -188,7 +188,7 @@ namespace Physics2D
 		mFinalPosition					= Math::FTVector2(ownerPos.x, ownerPos.y) + mOffset;
 	}
 
-	void Collider2D::Render(Graphics::IRenderer* renderer, Graphics::ICamera* camInst)
+	void Collider2D::Render(Renderer::IRenderer* renderer, Renderer::ICamera* camInst)
 	{
 		(void)renderer;
 		(void)camInst;
@@ -259,7 +259,7 @@ namespace Physics2D
 		(void)deltaTime;
 	}
 
-	void Collider2D::EditorRender(Graphics::IRenderer* renderer, Graphics::ICamera* camInst)
+	void Collider2D::EditorRender(Renderer::IRenderer* renderer, Renderer::ICamera* camInst)
 	{
 		(void)renderer;
 		(void)camInst;

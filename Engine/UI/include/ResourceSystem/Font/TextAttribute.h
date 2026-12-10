@@ -1,7 +1,7 @@
 #pragma once
 #include "FTMath.h"
 
-namespace D3D11
+namespace DX11
 {
 	struct TextAttribute
 	{
@@ -35,4 +35,4 @@ namespace D3D11
 			return this;
 		}
 	};
-} // namespace D3D11
+} // namespace DX11

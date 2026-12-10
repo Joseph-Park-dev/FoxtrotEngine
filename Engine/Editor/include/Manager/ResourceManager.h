@@ -29,11 +29,11 @@
 //
 //	private:
 //		Core::ResourceManager*	mCoreRes;
-//		D3D11::ResourceManager* mD3D11Res;
+//		DX11::ResourceManager* mD3D11Res;
 //
 //	private:
 //		size_t GetCoreTypeIdx(Common::FTDS::String& fileName);
-//		size_t GetD3D11TypeIdx(Common::FTDS::String& fileName);
+//		size_t GetDX11TypeIdx(Common::FTDS::String& fileName);
 //
 //	public:
 //		/// @brief Creates new resources & adding to resource map.

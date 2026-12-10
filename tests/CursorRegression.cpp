@@ -1,9 +1,9 @@
 #include "Core/InterfaceAliases.h"
-#include "InputSystem/D3D11InputDevice.h"
+#include "InputSystem/DX11InputDevice.h"
 #include "Factory/IGraphicsFactory.h"
 #include "Plugin/IPlugin.h"
-#include "Renderer/D3D11Window.h"
-#include "Renderer/D3D11Renderer.h"
+#include "Renderer/DX11Window.h"
+#include "Renderer/DX11Renderer.h"
 #include "Renderer/ViewportRenderer.h"
 #include "Renderer/IRenderer.h"
 #include "Renderer/FTRectArea.h"
@@ -18,7 +18,7 @@ static void Require(bool result, const char* message) {
 
 int main() {
     try {
-        D3D11::D3D11InputDevice input;
+        DX11::DX11InputDevice input;
         MSG move{};
         move.message = WM_MOUSEMOVE;
         move.lParam = MAKELPARAM(-27, -13);
@@ -34,19 +34,19 @@ int main() {
         Require(input.MOUSE_X() == 0 && input.MOUSE_Y() == 0, "Screen coordinates replaced client coordinates");
 
         using Create = Common::IPlugin* (*)(const char*);
-        auto create = reinterpret_cast<Create>(GetProcAddress(GetModuleHandleW(L"FoxtrotD3D11.dll"), "CreatePlugin"));
+        auto create = reinterpret_cast<Create>(GetProcAddress(GetModuleHandleW(L"FoxtrotDX11.dll"), "CreatePlugin"));
         Require(create != nullptr, "Graphics factory missing");
         std::unique_ptr<Common::IPlugin> plugin(create("CursorRegression"));
         auto factory = static_cast<Core::IGraphicsFactory*>(plugin->QueryInterface("GraphicsFactory"));
         Require(factory != nullptr, "Graphics interface missing");
         // Deliberately use a scene resolution unlike the native client resolution.
-        auto window = static_cast<D3D11::D3D11Window*>(factory->CreateAppWindow(
-            "Cursor regression", 640, 480, new D3D11::FTRectArea(0, 0, 320, 240)));
+        auto window = static_cast<DX11::DX11Window*>(factory->CreateAppWindow(
+            "Cursor regression", 640, 480, new DX11::FTRectArea(0, 0, 320, 240)));
         ShowWindow(window->GetHandle(), SW_HIDE);
         auto renderer = factory->CreateRenderer(window);
         {
-            D3D11::ViewportRenderer scene;
-            auto backend = static_cast<D3D11::D3D11Renderer*>(renderer);
+            DX11::ViewportRenderer scene;
+            auto backend = static_cast<DX11::DX11Renderer*>(renderer);
             scene.InitializeTexture(backend, 320, 240);
             scene.BeginRender(backend);
             float x, y, width, height;

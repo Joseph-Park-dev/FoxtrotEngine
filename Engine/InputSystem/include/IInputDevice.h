@@ -15,7 +15,7 @@
 #pragma once
 #include "FTDS/Dynamic/DynamicArray.h"
 
-namespace Graphics
+namespace Renderer
 {
 	class IWindow;
 }
@@ -69,7 +69,7 @@ namespace InputSystem
 		/// @brief Advances frame-dependent state using the current time step.
 		/// Updates input state. Called once per frame before input processing.
 		/// @param window Window used by the operation.
-		virtual void Update(Graphics::IWindow* window) = 0;
+		virtual void Update(Renderer::IWindow* window) = 0;
 
 		/// @brief Clears transient state before the next processing cycle.
 		/// Resets per-frame input state. Called at end of frame.

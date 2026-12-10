@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup Label="Globals">
+    <HasSharedItems>true</HasSharedItems>
+    <ItemsProjectGuid>{E4A91C62-8F3D-4B1A-9C77-RuntimeMerge01}</ItemsProjectGuid>
+  </PropertyGroup>
+  <ItemGroup>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\third_party\imgui\imgui.cpp" Condition="'$(Configuration)'=='Foxtrot_Editor_Debug'" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\third_party\imgui\imgui_draw.cpp" Condition="'$(Configuration)'=='Foxtrot_Editor_Debug'" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\third_party\imgui\imgui_tables.cpp" Condition="'$(Configuration)'=='Foxtrot_Editor_Debug'" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\third_party\imgui\imgui_widgets.cpp" Condition="'$(Configuration)'=='Foxtrot_Editor_Debug'" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\Actor\ActorData.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\Manager\PluginManager.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\Actor\Actor.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\Actor\Transform.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\Manager\Timer.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\EventSystem\EventFunctions.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\FileSystem\ChunkLoader.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\Manager\DirectoryHelper.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\Manager\EventManager.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\Manager\ResourceManager.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\Manager\SceneManager.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\Manager\TagManager.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\Plugin\FTCore.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\ResourceSystem\FTPremade.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\Scene\Scene.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\Plugin\RuntimeApi.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\Plugin\CoreEditorResourceService.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\Platform\Win32Window.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\Component\Data\ComponentData.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\Behavior\FTBehavior.cpp" />
+  </ItemGroup>
+</Project>

@@ -31,7 +31,7 @@ public:
 	/// @return Borrowed module descriptor, valid until Shutdown() or host destruction.
 	/// @pre file and expectedName must be valid null-terminated strings.
 	/// @throws std::runtime_error If loading, ABI validation, or module initialization fails.
-	const Foxtrot::ModuleAPI* Load(const wchar_t* file, const char* expectedName);
+	const Foxtrot::ModuleAPI* Load(const wchar_t* file, const char* expectedName, const char* entryExportName = "FtGetModuleAPI");
 
 	/// @brief Looks up a previously loaded module by its exact name.
 	/// @param name Name used to identify the requested object or interface.

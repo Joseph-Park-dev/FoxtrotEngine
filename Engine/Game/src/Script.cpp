@@ -22,6 +22,7 @@
 #include "InputSystem/IInputDevice.h"
 #include "Manager/PluginManager.h"
 #include "Plugin/IPlugin.h"
+#include "FileSystem/GraphicsPluginId.h"
 
 namespace
 {
@@ -226,7 +227,7 @@ namespace
 
 			for (auto it = plugins->Begin(); it != plugins->End(); ++it)
 			{
-				if (!*it || !(*it)->Key().Equal("FoxtrotD3D11"))
+				if (!*it || !Common::IsGraphicsPluginRegistryKey((*it)->Key()))
 					continue;
 
 				Common::IPlugin* graphics = (*it)->Value();

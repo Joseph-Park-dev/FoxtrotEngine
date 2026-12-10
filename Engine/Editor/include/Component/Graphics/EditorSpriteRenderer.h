@@ -18,7 +18,7 @@
 namespace Editor
 {
 	class EditorSpriteRenderer :
-		public IEditorComponent<D3D11::SpriteRenderer>
+		public IEditorComponent<DX11::SpriteRenderer>
 	{
 
 	};

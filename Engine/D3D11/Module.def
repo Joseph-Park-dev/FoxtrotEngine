@@ -1,4 +1,0 @@
-EXPORTS
-    FtGetModuleAPI
-    SetComponentFactory
-    SetResourceFactory

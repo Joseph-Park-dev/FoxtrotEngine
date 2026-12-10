@@ -21,9 +21,9 @@
 	#define FIND_ACTOR(id) static_cast<Actor*>(EditorSceneManager::GetInstance()->GetEditorScene()->FindActor(id))
 #endif
 
-namespace D3D11
+namespace DX11
 {
-	class D3D11InputDevice;
+	class DX11InputDevice;
 }
 
 namespace Editor

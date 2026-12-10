@@ -10,7 +10,7 @@
 
 #include <algorithm>
 
-#include "InputSystem/D3D11InputDevice.h"
+#include "InputSystem/DX11InputDevice.h"
 #include "Manager/SceneManager.h"
 #include "Actor/Actor.h"
 #include "EditorScene.h"

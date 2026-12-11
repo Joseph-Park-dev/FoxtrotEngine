@@ -10,12 +10,15 @@
 	</PropertyGroup>
 	<ItemDefinitionGroup>
 		<ClCompile>
+			<ForcedIncludeFiles Condition="'$(Configuration)'!='Release'">Debugging/DebugMemAlloc.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
 			<LanguageStandard>stdcpp17</LanguageStandard>
 			<RuntimeLibrary Condition="'$(Configuration)'=='Release'">MultiThreadedDLL</RuntimeLibrary>
 			<RuntimeLibrary Condition="'$(Configuration)'!='Release'">MultiThreadedDebugDLL</RuntimeLibrary>
 			<PreprocessorDefinitions Condition="'$(Configuration)'!='Release'">_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
 			<PreprocessorDefinitions Condition="'$(Configuration)'=='Release'">NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
 			<PreprocessorDefinitions Condition="'$(Configuration)'=='Foxtrot_Editor_Debug'">FOXTROT_EDITOR;PLATFORM_DX11;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+			<PreprocessorDefinitions Condition="'$(Configuration)'=='Foxtrot_Editor_Debug' And '$(MSBuildProjectName)'!='FoxtrotImGui'">IMGUI_USER_CONFIG="FoxtrotImGuiConfig.h";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+			<AdditionalIncludeDirectories Condition="'$(Configuration)'=='Foxtrot_Editor_Debug'">$(SolutionDir)Engine\FoxtrotImGui\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
 			<AdditionalIncludeDirectories>$(SolutionDir)Engine\Core\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
 			<WarningLevel>Level3</WarningLevel>
 			<ExceptionHandling>Sync</ExceptionHandling>
@@ -24,10 +27,11 @@
 			<AdditionalLibraryDirectories>$(OutDir);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
 		</Link>
 	</ItemDefinitionGroup>
-	<ItemDefinitionGroup Condition="'$(MSBuildProjectName)'=='Core' Or '$(MSBuildProjectName)'=='DX11Renderer' Or '$(MSBuildProjectName)'=='Editor' Or '$(MSBuildProjectName)'=='GenericData' Or '$(MSBuildProjectName)'=='UI' Or '$(MSBuildProjectName)'=='WinInputSystem'">
+	<ItemDefinitionGroup Condition="'$(MSBuildProjectName)'=='Core' Or '$(MSBuildProjectName)'=='DX11Renderer' Or '$(MSBuildProjectName)'=='Editor' Or '$(MSBuildProjectName)'=='GenericData' Or '$(MSBuildProjectName)'=='UI' Or '$(MSBuildProjectName)'=='Sound' Or '$(MSBuildProjectName)'=='WinInputSystem'">
 		<ClCompile>
 			<AdditionalIncludeDirectories>$(SolutionDir)third_party;$(SolutionDir)third_party\imgui;$(SolutionDir)third_party\json\include;$(SolutionDir)third_party\ImGuiFileDialog;$(SolutionDir)third_party\ImGuiFileDialog\stb;$(SolutionDir)third_party\spine-runtimes\spine-cpp\include;$(SolutionDir)third_party\magic_enum\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-			<ForcedIncludeFiles>Core/InterfaceAliases.h</ForcedIncludeFiles>
+			<ForcedIncludeFiles Condition="'$(Configuration)'=='Foxtrot_Editor_Debug'">Core/InterfaceAliases.h;FoxtrotImGuiConfig.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
+			<ForcedIncludeFiles Condition="'$(Configuration)'!='Foxtrot_Editor_Debug'">Core/InterfaceAliases.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
 		</ClCompile>
 	</ItemDefinitionGroup>
 	<Import Project="$(MSBuildThisFileDirectory)FoxtrotLegacyBuildMirror.targets" />

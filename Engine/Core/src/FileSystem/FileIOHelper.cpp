@@ -1366,7 +1366,7 @@ namespace Common
 		mDataBuffer.clear();
 		mItemCounts.clear();
 		mCurrentDataPack.clear();
-		mDataPackIdent	= 0;
-		mItemIdent		= Common::FTDS::String(mDataPackIdent, '\t');
+		mDataPackIdent = 0;
+		mItemIdent.ReleaseStorageForShutdown();
 	}
 } // namespace Common

@@ -67,10 +67,6 @@
     <ClCompile Include="src\ResourceSystem\Font\FontChar.cpp" />
     <ClCompile Include="src\ResourceSystem\Font\FTFont.cpp" />
     <ClCompile Include="src\ResourceSystem\FTFontMap.cpp" />
-    <ClCompile Include="..\..\third_party\imgui\imgui.cpp" Condition="'$(Configuration)'=='Foxtrot_Editor_Debug'" />
-    <ClCompile Include="..\..\third_party\imgui\imgui_draw.cpp" Condition="'$(Configuration)'=='Foxtrot_Editor_Debug'" />
-    <ClCompile Include="..\..\third_party\imgui\imgui_tables.cpp" Condition="'$(Configuration)'=='Foxtrot_Editor_Debug'" />
-    <ClCompile Include="..\..\third_party\imgui\imgui_widgets.cpp" Condition="'$(Configuration)'=='Foxtrot_Editor_Debug'" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="include\Component\Button.h" />
@@ -102,6 +98,9 @@
     </ProjectReference>
     <ProjectReference Include="..\Editor\Editor.vcxproj" Condition="'$(Configuration)'=='Foxtrot_Editor_Debug'">
       <Project>{30273513-c587-4640-9315-8d7cade6534a}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\FoxtrotImGui\FoxtrotImGui.vcxproj" Condition="'$(Configuration)'=='Foxtrot_Editor_Debug'">
+      <Project>{c1d2e3f4-a5b6-7890-cdef-1234567890ab}</Project>
     </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

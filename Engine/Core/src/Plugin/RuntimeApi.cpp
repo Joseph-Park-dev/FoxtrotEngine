@@ -90,13 +90,13 @@ namespace
 		std::ifstream dllList = std::ifstream(DLL_LIST);
 		if (!dllList.good())
 		{
-			list.Clear();
+			list.ReleaseStorageForShutdown();
 			return;
 		}
 		const Common::FileIOHelper::BufferedLoadScope loadScope(dllList);
 		Common::FTDS::String pack("DLL List");
 		size_t count = Common::FileIOHelper::BeginDataPackLoad(dllList, pack).first;
-		list.Clear();
+		list.ReleaseStorageForShutdown();
 
 		Common::FTDS::String dll;
 		Common::FTDS::String key("DLL");
@@ -185,7 +185,7 @@ namespace
 		corePlugin = nullptr;
 #endif // FOXTROT_EDITOR
 		systems.clear();
-		dLLList.Clear();
+		dLLList.ReleaseStorageForShutdown();
 		if (comInitialized)
 		{
 			CoUninitialize();
@@ -212,7 +212,7 @@ namespace
 		Core::FTCore::Destroy();
 		Core::PluginManager::TearDownRegistry();
 		systems.clear();
-		dLLList.Clear();
+		dLLList.ReleaseStorageForShutdown();
 		initialized		= false;
 		stopped			= false;
 		comInitialized	= false;
@@ -296,7 +296,7 @@ namespace
 			return &gameServices;
 		if (std::strcmp(name, "DLLList") == 0)
 		{
-			dLLList.Clear();
+			dLLList.ReleaseStorageForShutdown();
 			GetDLLList(dLLList);
 			return &dLLList;
 		}

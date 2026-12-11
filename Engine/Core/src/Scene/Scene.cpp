@@ -245,8 +245,8 @@ namespace Core
 			delete (*iter);
 			(*iter) = nullptr;
 		}
-		mActors->Clear();
-		mPendingActors->Clear();
+		mActors->ReleaseStorageForShutdown();
+		mPendingActors->ReleaseStorageForShutdown();
 	}
 
 	/// @brief Moves all pending actors into the active list.

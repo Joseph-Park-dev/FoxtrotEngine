@@ -5,10 +5,6 @@
     <ItemsProjectGuid>{E4A91C62-8F3D-4B1A-9C77-RuntimeMerge01}</ItemsProjectGuid>
   </PropertyGroup>
   <ItemGroup>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\third_party\imgui\imgui.cpp" Condition="'$(Configuration)'=='Foxtrot_Editor_Debug'" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\third_party\imgui\imgui_draw.cpp" Condition="'$(Configuration)'=='Foxtrot_Editor_Debug'" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\third_party\imgui\imgui_tables.cpp" Condition="'$(Configuration)'=='Foxtrot_Editor_Debug'" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\third_party\imgui\imgui_widgets.cpp" Condition="'$(Configuration)'=='Foxtrot_Editor_Debug'" />
     <ClCompile Include="$(MSBuildThisFileDirectory)src\Actor\ActorData.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)src\Manager\PluginManager.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)src\Actor\Actor.cpp" />

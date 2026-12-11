@@ -104,6 +104,9 @@
     <ProjectReference Include="..\Math\Math.vcxproj">
       <Project>{05f1cde6-51be-4ec3-898e-d9d15811ed7f}</Project>
     </ProjectReference>
+    <ProjectReference Include="..\FoxtrotImGui\FoxtrotImGui.vcxproj" Condition="'$(Configuration)'=='Foxtrot_Editor_Debug'">
+      <Project>{c1d2e3f4-a5b6-7890-cdef-1234567890ab}</Project>
+    </ProjectReference>
   </ItemGroup>
   <ItemGroup>
     <None Include="src\FTDS\Dynamic\RecordNode" />

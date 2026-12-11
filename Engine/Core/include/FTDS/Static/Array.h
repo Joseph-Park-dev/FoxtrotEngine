@@ -4,6 +4,7 @@
 #include <cstring>
 #include <type_traits>
 
+#include <Debugging/DebugMemAlloc.h>
 #include "../Iterator/FTIterator.h"
 
 namespace Common
@@ -174,7 +175,7 @@ namespace Common
 				if (!mData)
 					return;
 
-				free(mData);
+				DBG_FREE(mData);
 				mData	  = nullptr;
 				mCapacity = 0;
 			}
@@ -187,7 +188,7 @@ namespace Common
 				if (newCap == 0)
 					return;
 
-				TYPE* block = static_cast<TYPE*>(malloc(sizeof(TYPE) * newCap));
+				TYPE* block = static_cast<TYPE*>(DBG_MALLOC(sizeof(TYPE) * newCap));
 				if (!block)
 					return;
 
@@ -205,7 +206,7 @@ namespace Common
 					return;
 
 				const size_t prevCapacity = mCapacity;
-				TYPE*		 renewed	  = static_cast<TYPE*>(realloc(mData, sizeof(TYPE) * newCap));
+				TYPE* renewed = static_cast<TYPE*>(DBG_REALLOC(mData, sizeof(TYPE) * newCap));
 				if (!renewed)
 					return;
 

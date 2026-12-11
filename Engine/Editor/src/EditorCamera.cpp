@@ -382,7 +382,7 @@ namespace Editor
 	/// @brief Releases the resources managed by this instance during destruction.
 	EditorCamera::~EditorCamera()
 	{
-		mTargetActorComboNames.Clear();
+		mTargetActorComboNames.ReleaseStorageForShutdown();
 		delete mData;
 		delete mDebugRect;
 		mDebugRect = nullptr;

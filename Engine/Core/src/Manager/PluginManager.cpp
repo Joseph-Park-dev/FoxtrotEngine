@@ -88,7 +88,7 @@ namespace Core
 		}
 		mOrder.clear();
 		ReloadedComponentSaves().clear();
-		SuspendedComponentRendering().Clear();
+		SuspendedComponentRendering().ReleaseStorageForShutdown();
 	}
 
 	void PluginManager::TearDownRegistry() noexcept

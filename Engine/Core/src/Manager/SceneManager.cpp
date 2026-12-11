@@ -33,7 +33,6 @@ namespace Core
 	SceneManager::~SceneManager()
 	{
 		for (auto it = mChunkList->Begin(); it != mChunkList->End(); ++it) delete *it;
-		mChunkList->Clear();
 
 		delete mChunkList;
 		delete mCurrentScene;

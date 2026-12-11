@@ -39,6 +39,13 @@ namespace Common
 			/// @param value Value to assign, insert, or process.
 			void PushBack(char value) override
 			{
+				if (this->GetSize() == 0)
+				{
+					Common::FTDS::DynamicArray<char>::PushBack(value);
+					Common::FTDS::DynamicArray<char>::PushBack('\0');
+					return;
+				}
+
 				Common::FTDS::DynamicArray<char>::PopBack();
 				Common::FTDS::DynamicArray<char>::PushBack(value);
 				Common::FTDS::DynamicArray<char>::PushBack('\0');
@@ -175,9 +182,7 @@ namespace Common
 				if (fromSelf)
 					selfOffset = static_cast<size_t>(val - this->mData);
 
-				if (needed > this->mCapacity)
-					this->AllocateMem(needed);
-				else if (needed < this->mCapacity)
+				if (needed != this->mCapacity)
 					this->ReAllocateMem(needed);
 
 				if (fromSelf)
@@ -339,16 +344,17 @@ namespace Common
 			/// @return Borrowed null-terminated buffer, invalidated by storage changes or destruction.
 			const char* C_Str() const
 			{
-				return this->mData;
+				return this->mData ? this->mData : "";
 			}
 
 			/// @brief Allocates a UTF-16 conversion of the stored UTF-8 string.
 			/// @return New UTF-16 buffer; the caller must release it with delete[].
 			const wchar_t* WC_Str() const
 			{
-				int		 size_needed = MultiByteToWideChar(CP_UTF8, 0, mData, -1, nullptr, 0);
-				wchar_t* wstr		 = DBG_NEW wchar_t[size_needed];
-				MultiByteToWideChar(CP_UTF8, 0, mData, -1, wstr, size_needed);
+				const char* src = C_Str();
+				int			size_needed = MultiByteToWideChar(CP_UTF8, 0, src, -1, nullptr, 0);
+				wchar_t*	wstr		  = DBG_NEW wchar_t[size_needed];
+				MultiByteToWideChar(CP_UTF8, 0, src, -1, wstr, size_needed);
 				return wstr; // Remember to delete[] wstr after use
 			}
 
@@ -362,7 +368,12 @@ namespace Common
 
 			/// @brief Returns the length used by this string.
 			/// @return Current length.
-			const size_t GetLength() const { return this->GetSize() - 1; }
+			const size_t GetLength() const
+			{
+				if (!this->mData || this->GetSize() == 0)
+					return 0;
+				return this->GetSize() - 1;
+			}
 
 			/// @brief Tests whether the container has no logical elements.
 			/// @return True when the container has no logical elements; otherwise false.
@@ -428,7 +439,6 @@ namespace Common
 			String()
 				: Common::FTDS::DynamicArray<char>()
 			{
-				Common::FTDS::DynamicArray<char>::PushBack('\0');
 			}
 
 			/// @brief Initializes a null-terminated character sequence.
@@ -485,8 +495,15 @@ namespace Common
 			/// @brief Resets the logical contents and releases or reinitializes storage as defined by the container.
 			void Clear() override
 			{
-				FTDS::DynamicArray<char>::Clear();
-				Common::FTDS::DynamicArray<char>::PushBack('\0');
+				this->Size() = 0;
+				this->ReleaseStorage();
+			}
+
+			/// @brief Frees char storage without leaving a post-Clear null slot (CRT leak dump at shutdown).
+			void ReleaseStorageForShutdown()
+			{
+				this->Size() = 0;
+				this->ReleaseStorage();
 			}
 		};
 
@@ -498,7 +515,8 @@ namespace Common
 		{
 			// malloc pairs with Array::ReleaseStorage. new[] does not: ~Array
 			// runs while EngineRuntime unloads and free() would fault on that block.
-			Common::FTDS::String* newArr = static_cast<Common::FTDS::String*>(malloc(sizeof(Common::FTDS::String) * newCap));
+			Common::FTDS::String* newArr =
+				static_cast<Common::FTDS::String*>(DBG_MALLOC(sizeof(Common::FTDS::String) * newCap));
 			if (!newArr)
 				return;
 
@@ -513,7 +531,7 @@ namespace Common
 			{
 				for (size_t i = 0; i < mCapacity; ++i)
 					mData[i].~String();
-				free(mData);
+				DBG_FREE(mData);
 			}
 
 			mData	  = newArr;
@@ -528,6 +546,20 @@ namespace Common
 			Common::FTDS::Array<Common::FTDS::String>::ReAllocateMem(newCap);
 		}
 
+		/// @brief Destroys placement-new String slots; default ~Array only free()s and orphans char buffers.
+		template <>
+		inline Common::FTDS::Array<Common::FTDS::String>::~Array()
+		{
+			if (this->mData)
+			{
+				for (size_t i = 0; i < this->mCapacity; ++i)
+					this->mData[i].~String();
+				DBG_FREE(this->mData);
+				this->mData	  = nullptr;
+				this->mCapacity = 0;
+			}
+		}
+
 		/// @brief Destroys constructed String slots before releasing their block.
 		template <>
 		inline void Common::FTDS::DynamicArray<Common::FTDS::String>::Clear()
@@ -536,12 +568,18 @@ namespace Common
 			{
 				for (size_t i = 0; i < this->mCapacity; ++i)
 					this->mData[i].~String();
-				free(this->mData);
+				DBG_FREE(this->mData);
 				this->mData	   = nullptr;
 				this->mCapacity = 0;
 			}
 			this->mSize = 0;
-			this->Reserve(1);
+		}
+
+		/// @brief Drops all String slots without post-Clear Reserve(1) (safe at shutdown; ~Array only free()s).
+		template <>
+		inline void Common::FTDS::DynamicArray<Common::FTDS::String>::ReleaseStorageForShutdown()
+		{
+			Common::FTDS::DynamicArray<Common::FTDS::String>::Clear();
 		}
 
 		/// @brief Appends an element and grows the backing storage when necessary.

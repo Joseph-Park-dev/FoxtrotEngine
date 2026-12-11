@@ -53,13 +53,12 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="..\..\third_party\ImGuiFileDialog\ImGuiFileDialog.cpp" />
-    <ClCompile Include="..\..\third_party\imgui\backends\imgui_impl_dx11.cpp" />
-    <ClCompile Include="..\..\third_party\imgui\backends\imgui_impl_win32.cpp" />
-    <ClCompile Include="..\..\third_party\imgui\imgui.cpp" />
-    <ClCompile Include="..\..\third_party\imgui\imgui_draw.cpp" />
-    <ClCompile Include="..\..\third_party\imgui\imgui_tables.cpp" />
-    <ClCompile Include="..\..\third_party\imgui\imgui_widgets.cpp" />
+    <ClCompile Include="..\..\third_party\imgui\backends\imgui_impl_dx11.cpp">
+      <PreprocessorDefinitions>FOXTROT_IMGUI_BACKEND_BUILD;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="..\..\third_party\imgui\backends\imgui_impl_win32.cpp">
+      <PreprocessorDefinitions>FOXTROT_IMGUI_BACKEND_BUILD;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
     <ClCompile Include="src\dllmain.cpp" />
     <ClCompile Include="src\Manager\EditorEventManager.cpp" />
     <ClCompile Include="src\EditorEventFunctions.cpp" />
@@ -130,6 +129,9 @@
     </ProjectReference>
     <ProjectReference Include="..\GenericData\GenericData.vcxproj">
       <Project>{895c9af5-f0d9-403d-af4f-5ffe5e4ffd94}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\FoxtrotImGui\FoxtrotImGui.vcxproj" Condition="'$(Configuration)'=='Foxtrot_Editor_Debug'">
+      <Project>{c1d2e3f4-a5b6-7890-cdef-1234567890ab}</Project>
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>

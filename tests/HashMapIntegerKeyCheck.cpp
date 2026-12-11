@@ -1,3 +1,4 @@
+#include "Debugging/DebugMemAlloc.h"
 #include "FTDS/Static/HashMap.h"
 
 #include <cstdint>
@@ -68,8 +69,8 @@ int main()
 
 		// 3. Replace on a full table with pointer values (does not delete old pointer)
 		{
-			int*								 previous	 = new int(11);
-			int*								 replacement = new int(22);
+			int*								 previous	 = DBG_NEW int(11);
+			int*								 replacement = DBG_NEW int(22);
 			Common::FTDS::HashMap<int, int*>	 full(1);
 			full.Insert(4096, previous);
 			full.Insert(4096, replacement);

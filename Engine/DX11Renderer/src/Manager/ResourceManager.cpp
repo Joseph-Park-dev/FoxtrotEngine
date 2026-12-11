@@ -26,6 +26,7 @@
 
 #include "Manager/ResourceManager.h"
 
+#include "Manager/DebugShapes.h"
 #include "Debugging/DebugMemAlloc.h"
 #include <type_traits>
 
@@ -54,7 +55,10 @@ namespace DX11
 	void ResourceManager::LoadDefaultResources(Common::FTDS::String* projDir, DX11::DX11Renderer* renderer)
 	{
 		if (!mPSOs->GetResMap()->IsEmpty())
+		{
+			DebugShapes::GetInstance()->ResolvePSOsAfterResourcesLoaded();
 			return;
+		}
 		// The packs own default shaders; PSOs only borrow them.
 		auto& VS = *mVertexShaders->GetResMap();
 		auto& GS = *mGeometryShaders->GetResMap();
@@ -403,6 +407,8 @@ namespace DX11
 			if (psoDef.VS && psoDef.PS)
 				mPSOs->AddResource(psoDef.FileName, DBG_NEW DX11PSO(psoDef));
 		}
+
+		DebugShapes::GetInstance()->ResolvePSOsAfterResourcesLoaded();
 	}
 
 	/// @brief Restores resource entries from a .chunk data pack.

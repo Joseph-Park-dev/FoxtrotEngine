@@ -1,3 +1,4 @@
+#include "Debugging/DebugMemAlloc.h"
 #include "Core/InterfaceAliases.h"
 #include "InputSystem/DX11InputDevice.h"
 #include "Factory/IGraphicsFactory.h"
@@ -41,7 +42,7 @@ int main() {
         Require(factory != nullptr, "Graphics interface missing");
         // Deliberately use a scene resolution unlike the native client resolution.
         auto window = static_cast<DX11::DX11Window*>(factory->CreateAppWindow(
-            "Cursor regression", 640, 480, new DX11::FTRectArea(0, 0, 320, 240)));
+            "Cursor regression", 640, 480, DBG_NEW DX11::FTRectArea(0, 0, 320, 240)));
         ShowWindow(window->GetHandle(), SW_HIDE);
         auto renderer = factory->CreateRenderer(window);
         {

@@ -38,8 +38,10 @@ namespace Common
 				++mSize;
 				if (this->mCapacity < mSize)
 				{
-					// Grow the array by double.
-					this->ReAllocateMem(this->mCapacity * 2);
+					size_t newCap = (this->mCapacity < 1) ? 1 : this->mCapacity * 2;
+					while (newCap < mSize)
+						newCap *= 2;
+					this->ReAllocateMem(newCap);
 				}
 
 				// Assign the value.
@@ -69,8 +71,12 @@ namespace Common
 				++mSize;
 
 				if (this->mCapacity < mSize)
-					// Grow the array by double.
-					this->ReAllocateMem(this->mCapacity * 2);
+				{
+					size_t newCap = (this->mCapacity < 1) ? 1 : this->mCapacity * 2;
+					while (newCap < mSize)
+						newCap *= 2;
+					this->ReAllocateMem(newCap);
+				}
 
 				size_t copiedCount = mSize - pos - 1;
 				if (0 < copiedCount)
@@ -187,11 +193,19 @@ namespace Common
 				this->Reserve(capacity);
 			}
 
-			/// @brief Resets the logical contents and releases or reinitializes storage as defined by the container.
+			/// @brief Clears logical size and releases backing storage without retaining capacity.
+			/// @note Does not call @ref Array::Clear (that path re-allocates the same capacity and orphans CRT blocks at shutdown).
+			/// @note Non-trivial @c TYPE values need a template specialization if slots are placement-new constructed.
 			void Clear() override
 			{
 				mSize = 0;
-				FTDS::Array<TYPE>::Clear();
+				this->ReleaseStorage();
+			}
+
+			/// @brief Same as @ref Clear; kept for explicit shutdown teardown call sites.
+			virtual void ReleaseStorageForShutdown()
+			{
+				Clear();
 			}
 
 		protected:
@@ -203,16 +217,42 @@ namespace Common
 				if (newCap == 0)
 					return;
 
-				// Create an array with renewed capacity.
-				TYPE* renewed = static_cast<TYPE*>(realloc(this->mData, sizeof(TYPE) * newCap));
+				const size_t prevCapacity = this->mCapacity;
+
+				if (!this->mData)
+				{
+					TYPE* block = static_cast<TYPE*>(DBG_MALLOC(sizeof(TYPE) * newCap));
+					if (!block)
+						return;
+
+					memset(block, 0, sizeof(TYPE) * newCap);
+					this->mData	  = block;
+					this->mCapacity = newCap;
+					return;
+				}
+
+				if (newCap < prevCapacity)
+				{
+					TYPE* block = static_cast<TYPE*>(DBG_MALLOC(sizeof(TYPE) * newCap));
+					if (!block)
+						return;
+
+					memcpy_s(block, sizeof(TYPE) * newCap, this->mData, sizeof(TYPE) * newCap);
+					DBG_FREE(this->mData);
+					this->mData	  = block;
+					this->mCapacity = newCap;
+					return;
+				}
+
+				TYPE* renewed = static_cast<TYPE*>(DBG_REALLOC(this->mData, sizeof(TYPE) * newCap));
 				if (!renewed)
 					return;
 
-				this->mData = renewed;
-				if (mSize < newCap)
-					memset(&this->mData[mSize], 0, sizeof(TYPE) * (newCap - mSize));
-				// Set new capacity.
+				this->mData	  = renewed;
 				this->mCapacity = newCap;
+
+				if (prevCapacity < newCap)
+					memset(&this->mData[prevCapacity], 0, sizeof(TYPE) * (newCap - prevCapacity));
 			}
 
 		private:

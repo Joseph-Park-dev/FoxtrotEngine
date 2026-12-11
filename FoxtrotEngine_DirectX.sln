@@ -6,6 +6,8 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Core", "Engine\Core\Core.vc
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Math", "Engine\Math\Math.vcxproj", "{05F1CDE6-51BE-4EC3-898E-D9D15811ED7F}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "FoxtrotImGui", "Engine\FoxtrotImGui\FoxtrotImGui.vcxproj", "{C1D2E3F4-A5B6-7890-CDEF-1234567890AB}"
+EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Renderer", "Engine\Renderer\Renderer.vcxproj", "{4C184CBA-DFAC-4DE3-897C-E909687C16DD}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "InputSystem", "Engine\InputSystem\InputSystem.vcxproj", "{F72FB9A9-0E80-40AC-A8DD-1A9649F2E51C}"
@@ -66,6 +68,18 @@ Global
 		{05F1CDE6-51BE-4EC3-898E-D9D15811ED7F}.Release|x64.Build.0 = Release|x64
 		{05F1CDE6-51BE-4EC3-898E-D9D15811ED7F}.Release|x86.ActiveCfg = Release|Win32
 		{05F1CDE6-51BE-4EC3-898E-D9D15811ED7F}.Release|x86.Build.0 = Release|Win32
+		{C1D2E3F4-A5B6-7890-CDEF-1234567890AB}.Debug|x64.ActiveCfg = Debug|x64
+		{C1D2E3F4-A5B6-7890-CDEF-1234567890AB}.Debug|x64.Build.0 = Debug|x64
+		{C1D2E3F4-A5B6-7890-CDEF-1234567890AB}.Debug|x86.ActiveCfg = Debug|Win32
+		{C1D2E3F4-A5B6-7890-CDEF-1234567890AB}.Debug|x86.Build.0 = Debug|Win32
+		{C1D2E3F4-A5B6-7890-CDEF-1234567890AB}.Foxtrot_Editor_Debug|x64.ActiveCfg = Foxtrot_Editor_Debug|x64
+		{C1D2E3F4-A5B6-7890-CDEF-1234567890AB}.Foxtrot_Editor_Debug|x64.Build.0 = Foxtrot_Editor_Debug|x64
+		{C1D2E3F4-A5B6-7890-CDEF-1234567890AB}.Foxtrot_Editor_Debug|x86.ActiveCfg = Foxtrot_Editor_Debug|Win32
+		{C1D2E3F4-A5B6-7890-CDEF-1234567890AB}.Foxtrot_Editor_Debug|x86.Build.0 = Foxtrot_Editor_Debug|Win32
+		{C1D2E3F4-A5B6-7890-CDEF-1234567890AB}.Release|x64.ActiveCfg = Release|x64
+		{C1D2E3F4-A5B6-7890-CDEF-1234567890AB}.Release|x64.Build.0 = Release|x64
+		{C1D2E3F4-A5B6-7890-CDEF-1234567890AB}.Release|x86.ActiveCfg = Release|Win32
+		{C1D2E3F4-A5B6-7890-CDEF-1234567890AB}.Release|x86.Build.0 = Release|Win32
 		{4C184CBA-DFAC-4DE3-897C-E909687C16DD}.Debug|x64.ActiveCfg = Debug|x64
 		{4C184CBA-DFAC-4DE3-897C-E909687C16DD}.Debug|x64.Build.0 = Debug|x64
 		{4C184CBA-DFAC-4DE3-897C-E909687C16DD}.Debug|x86.ActiveCfg = Debug|Win32

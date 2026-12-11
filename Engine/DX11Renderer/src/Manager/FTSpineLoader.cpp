@@ -10,6 +10,7 @@
 /// @return Creates the Spine extension used for filesystem and allocation services.
 spine::SpineExtension* spine::getDefaultExtension()
 {
+	// spine::SpineObject::operator new does not support CRT debug placement; keep plain new.
 	return new spine::DefaultSpineExtension();
 }
 

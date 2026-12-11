@@ -5,6 +5,12 @@
 #include <fstream>
 #include <vector>
 #include <Shlwapi.h>
+#ifdef _DEBUG
+	#include <crtdbg.h>
+	#include <DbgHelp.h>
+	#include <Windows.h>
+	#pragma comment(lib, "dbghelp.lib")
+#endif
 
 #include "ModuleHost.h"
 #include "Foxtrot/Runtime/RuntimeApi.h"
@@ -16,12 +22,81 @@
 
 namespace
 {
+	void ReleaseFileIOHelperSessionIfLoaded() noexcept
+	{
+		HMODULE core = GetModuleHandleW(L"Core.dll");
+		if (!core)
+			return;
+		using ReleaseFn = void(__cdecl*)() noexcept;
+		auto release = reinterpret_cast<ReleaseFn>(GetProcAddress(core, "FtReleaseFileIOHelperSession"));
+		if (release)
+			release();
+	}
+
 	ModuleHost* gModules = nullptr;
 
 #ifdef _DEBUG
 	_CrtMemState gSessionMemCheckpoint{};
 	bool		 gSessionMemCheckpointValid = false;
 	long		 gCrtBreakAllocId			= 0;
+	bool		 gCrtBreakAllocLogged		= false;
+
+	static int __cdecl CrtBreakAllocHook(
+		int						allocType,
+		void*					userData,
+		size_t					size,
+		int						blockType,
+		long					requestNumber,
+		const unsigned char*	filename,
+		int						lineNumber) noexcept
+	{
+		(void)userData;
+		(void)blockType;
+		if (allocType != _HOOK_ALLOC || gCrtBreakAllocId <= 0 || requestNumber != gCrtBreakAllocId || gCrtBreakAllocLogged)
+			return TRUE;
+
+		gCrtBreakAllocLogged = true;
+		std::fprintf(stderr, "CRT break-alloc site {%ld}: %zu bytes", requestNumber, size);
+		if (filename && filename[0] != '\0')
+			std::fprintf(stderr, " at %s(%d)", filename, lineNumber);
+		std::fprintf(stderr, "\n");
+
+		void* trace[24]{};
+		const USHORT frameCount = CaptureStackBackTrace(2, 24, trace, nullptr);
+
+		static bool symReady = false;
+		if (!symReady)
+		{
+			SymSetOptions(SYMOPT_DEFERRED_LOADS | SYMOPT_UNDNAME | SYMOPT_LOAD_LINES);
+			SymInitialize(GetCurrentProcess(), nullptr, TRUE);
+			symReady = true;
+		}
+
+		for (USHORT i = 0; i < frameCount; ++i)
+		{
+			const DWORD64 address = reinterpret_cast<DWORD64>(trace[i]);
+			alignas(SYMBOL_INFO) unsigned char symbolStorage[sizeof(SYMBOL_INFO) + MAX_SYM_NAME]{};
+			auto* symbol = reinterpret_cast<PSYMBOL_INFO>(symbolStorage);
+			symbol->SizeOfStruct = sizeof(SYMBOL_INFO);
+			symbol->MaxNameLen   = MAX_SYM_NAME;
+			DWORD64 displacement = 0;
+			if (SymFromAddr(GetCurrentProcess(), address, &displacement, symbol))
+			{
+				std::fprintf(stderr, "  stack[%u] %s+0x%llX\n", i, symbol->Name, displacement);
+				continue;
+			}
+
+			IMAGEHLP_MODULE64 module{};
+			module.SizeOfStruct = sizeof(module);
+			if (SymGetModuleInfo64(GetCurrentProcess(), address, &module))
+				std::fprintf(stderr, "  stack[%u] %s+0x%llX\n", i, module.ModuleName, address - module.BaseOfImage);
+			else
+				std::fprintf(stderr, "  stack[%u] %p\n", i, trace[i]);
+		}
+
+		std::fprintf(stderr, "Attach VS and re-run with the same --break-alloc for first-chance break if PCs are ambiguous.\n");
+		return TRUE;
+	}
 
 	enum class LeakDumpMode
 	{
@@ -82,11 +157,22 @@ namespace
 
 		if (0 < gCrtBreakAllocId)
 		{
-			_CrtSetBreakAlloc(gCrtBreakAllocId);
-			std::fprintf(
-				stderr,
-				"CRT break-alloc: will break on allocation {%ld} (first chance). Re-run under VS if no break — ids drift per run.\n",
-				gCrtBreakAllocId);
+			_CrtSetAllocHook(CrtBreakAllocHook);
+			if (IsDebuggerPresent())
+			{
+				_CrtSetBreakAlloc(gCrtBreakAllocId);
+				std::fprintf(
+					stderr,
+					"CRT break-alloc: debugger attached — breaking on allocation {%ld} (first chance).\n",
+					gCrtBreakAllocId);
+			}
+			else
+			{
+				std::fprintf(
+					stderr,
+					"CRT break-alloc: logging allocation {%ld} via alloc hook (no debugger). Attach VS to break on first chance.\n",
+					gCrtBreakAllocId);
+			}
 		}
 #endif
 	}
@@ -243,15 +329,21 @@ namespace
 		_CrtMemCheckpoint(&gSessionMemCheckpoint);
 		gSessionMemCheckpointValid = true;
 #endif
-		ModuleHost modules;
-		gModules = &modules;
-		struct ClearHost
-		{
-			~ClearHost() { gModules = nullptr; }
-		} clearHost;
+		static constexpr size_t kMaxLeakDumpModules = 24;
+		HMODULE					moduleHandles[kMaxLeakDumpModules]{};
+		size_t					moduleHandleCount = 0;
+		int						sessionResult	  = 1;
 
-		// Foundation + runtime both live in Core.dll (Phase B: no EngineRuntime.dll in the host).
-		modules.Load(L"Core.dll", "Core");
+		{
+			ModuleHost modules;
+			gModules = &modules;
+			struct ClearHost
+			{
+				~ClearHost() { gModules = nullptr; }
+			} clearHost;
+
+			// Foundation + runtime both live in Core.dll (Phase B: no EngineRuntime.dll in the host).
+			modules.Load(L"Core.dll", "Core");
 		const Foxtrot::ModuleAPI* runtime = modules.Load(L"Core.dll", "EngineRuntime", "FtGetRuntimeModuleAPI");
 		using SetReloader				  = void(FT_CALL*)(Foxtrot::Status(FT_CALL*)(const char*) noexcept) noexcept;
 		auto setReloader				  = reinterpret_cast<SetReloader>(GetProcAddress(GetModuleHandleW(L"Core.dll"), "SetPluginReloader"));
@@ -272,8 +364,6 @@ namespace
 		if (!control)
 			throw std::runtime_error("Runtime control API missing");
 
-		int sessionResult = 1;
-		{
 			// Stop while Core.dll remains loaded; ~StopWorld must run before FinalizeServices/FreeLibrary.
 			struct StopWorld
 			{
@@ -327,18 +417,23 @@ namespace
 				attach(L"Editor.dll", "Editor");
 
 			sessionResult = control->Run(frames) == Foxtrot::Status::Ok ? 0 : 1;
+
+			// Release engine-owned allocations while DLLs stay mapped; dumping after FreeLibrary can AV in ucrtbased.
+			modules.FinalizeServices();
+			std::vector<HMODULE> modulesLeftLoaded;
+			modules.DetachModulesForLeakDump(modulesLeftLoaded);
+			for (HMODULE handle : modulesLeftLoaded)
+			{
+				if (!handle || kMaxLeakDumpModules <= moduleHandleCount)
+					continue;
+				moduleHandles[moduleHandleCount++] = handle;
+			}
 		}
 
-		// Release engine-owned allocations while DLLs stay mapped; dumping after FreeLibrary can AV in ucrtbased.
-		modules.FinalizeServices();
-		std::vector<HMODULE> modulesLeftLoaded;
-		modules.DetachModulesForLeakDump(modulesLeftLoaded);
+		ReleaseFileIOHelperSessionIfLoaded();
 		ReportMemoryLeaksOnShutdown();
-		for (HMODULE handle : modulesLeftLoaded)
-		{
-			if (handle)
-				FreeLibrary(handle);
-		}
+		for (size_t i = 0; i < moduleHandleCount; ++i)
+			FreeLibrary(moduleHandles[i]);
 		return sessionResult;
 	}
 

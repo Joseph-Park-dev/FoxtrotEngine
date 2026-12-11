@@ -63,7 +63,7 @@ namespace DX11
 	/// @note Initializes the :AnimationManager base or delegates to its constructor.
 	AnimationManager::AnimationManager()
 		: mRenderer(nullptr)
-		, mSpineLoader(new FTSpineLoader)
+		, mSpineLoader(new FTSpineLoader) // spine::TextureLoader — plain new (see DebugMemAlloc.h)
 	{
 	}
 

@@ -1197,11 +1197,15 @@ namespace Editor
 		ReleaseEditorPlugins();
 		Common::FileIOHelper::ReleaseAllBufferedLoads();
 		Common::FileIOHelper::ReleaseSaveBuffers();
+		ImGuiFileDialog::Instance()->ReleaseShutdownCaches();
+		ImGuiFileDialog::Instance()->Close();
 		if (!ImGui::GetCurrentContext())
 			return;
 
 		ImGui_ImplDX11_Shutdown();
 		ImGui_ImplWin32_Shutdown();
+		if (ImFontAtlas* atlas = ImGui::GetIO().Fonts)
+			atlas->Clear();
 		ImGui::DestroyContext();
 	}
 
@@ -1250,6 +1254,7 @@ namespace Editor
 	/// @brief Completes destruction through the object's inheritance hierarchy.
 	EditorLayer::~EditorLayer()
 	{
+		// IGFD singleton is a function-local static; caches are cleared in ShutDown() before ImGui teardown.
 		ReleaseEditorPlugins();
 		delete mEditorPlugins;
 		delete mResService;

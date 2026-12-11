@@ -53,6 +53,7 @@ namespace DX11
 
 	void SpriteRenderer::Setup()
 	{
+		TryBindDefaultPSO(ChunkKey::SpriteRenderer::PSO);
 	}
 
 	/// @brief Provides an empty lifecycle or extension hook for this implementation.
@@ -81,8 +82,6 @@ namespace DX11
 		if (!mSprite || !GetOwner() || !GetOwner()->GetTransform())
 			return;
 		if (!GetPSO())
-			SetPSO(DX11::ResourceManager::GetInstance()->GetPSO(ChunkKey::SpriteRenderer::PSO));
-		if (!GetPSO())
 			return;
 
 		mSprite->UpdateConstantBuffers(renderer, GetOwner()->GetTransform(), camInst, mMaterial);
@@ -110,7 +109,7 @@ namespace DX11
 		, mSprite(nullptr)
 		, mMaterial(nullptr)
 	{
-		SetPSO(DX11::ResourceManager::GetInstance()->GetPSO(ChunkKey::SpriteRenderer::PSO));
+		TryBindDefaultPSO(ChunkKey::SpriteRenderer::PSO);
 	}
 
 	/// @brief Returns the sprite used by this sprite renderer.
@@ -179,9 +178,7 @@ namespace DX11
 	{
 		if (!GetSprite() || !GetOwner() || !GetOwner()->GetTransform())
 			return;
-		if (!PSO())
-			PSO() = DX11::ResourceManager::GetInstance()->GetPSO(ChunkKey::SpriteRenderer::PSO);
-		if (!PSO())
+		if (!GetPSO())
 			return;
 
 		GetSprite()->UpdateConstantBuffers(

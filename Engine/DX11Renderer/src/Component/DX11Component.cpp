@@ -11,6 +11,7 @@
 #include "Component/SpineAnimator.h"
 #include "Component/SpriteRenderer.h"
 #include "Component/TileMapRenderer.h"
+#include "Manager/ResourceManager.h"
 
 namespace DX11
 {
@@ -29,6 +30,18 @@ namespace DX11
 	void DX11Component::SetPSO(DX11PSO* pso)
 	{
 		mPSO = pso;
+	}
+
+	void DX11Component::TryBindDefaultPSO(const char* key)
+	{
+		if (mPSO || !key)
+			return;
+		ResourceManager* resources = ResourceManager::GetInstance();
+		if (!resources)
+			return;
+		DX11PSO* pso = resources->GetPSO(key);
+		if (pso)
+			SetPSO(pso);
 	}
 
 	/// @brief Initializes component lifecycle state and its owning actor.

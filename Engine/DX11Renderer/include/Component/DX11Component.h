@@ -58,6 +58,10 @@ namespace DX11
 		/// @param pso Replacement pso.
 		void SetPSO(DX11PSO* pso);
 
+		/// @brief Resolves a default PSO from the resource manager at most once (not for per-frame use).
+		/// @param key Resource pack lookup key for the pipeline state object.
+		void TryBindDefaultPSO(const char* key);
+
 	public:
 		/// @brief Initializes component lifecycle state and its owning actor.
 		/// @param owner Actor or object associated with the new instance.

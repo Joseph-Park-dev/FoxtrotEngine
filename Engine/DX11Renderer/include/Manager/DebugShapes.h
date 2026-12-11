@@ -74,6 +74,9 @@ namespace DX11
 		/// @param renderer Renderer providing the graphics device and current render state.
 		DX11_API void Initialize(DX11Renderer* renderer);
 
+		/// @brief Re-resolves debug PSOs after default GPU resources are loaded (safe to call once after LoadDefaultResources).
+		DX11_API void ResolvePSOsAfterResourcesLoaded();
+
 		// Batch renders shapes.
 		// It is not necessary to render shapes manually from the Components
 		/// @brief Clears queued world-space lines after all render passes for the frame.
@@ -96,6 +99,12 @@ namespace DX11
 		Renderer::ICamera* mCamera;
 		DX11PSO*		   mShapePSO;
 		DX11PSO*		   mLinePSO;
+		bool			   mLineBatchInitialized;
+		bool			   mShapePsoLookupAttempted;
+		bool			   mLinePsoLookupAttempted;
+
+		void BindRenderer(DX11Renderer* renderer);
+		void TryResolvePSOs();
 
 		static constexpr const char* DEBUG_SHAPE_PSO = "DebugShapePSO";
 		static constexpr const char* DEBUG_LINE_PSO	 = "DebugLinePSO";

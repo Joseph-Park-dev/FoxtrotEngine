@@ -71,6 +71,9 @@ namespace DX11
 		, mCamera(nullptr)
 		, mShapePSO(nullptr)
 		, mLinePSO(nullptr)
+		, mLineBatchInitialized(false)
+		, mShapePsoLookupAttempted(false)
+		, mLinePsoLookupAttempted(false)
 	{
 	}
 
@@ -102,23 +105,49 @@ namespace DX11
 		mLineState->pendingLines->PushBack(line);
 	}
 
-	void DebugShapes::Initialize(DX11Renderer* renderer)
+	void DebugShapes::BindRenderer(DX11Renderer* renderer)
 	{
 		if (renderer)
 			mRenderer = renderer;
 
-		if (mLineState && mLineState->lineBatch && mRenderer)
+		if (!mLineBatchInitialized && mLineState && mLineState->lineBatch && mRenderer)
+		{
 			mLineState->lineBatch->Initialize(mRenderer);
+			mLineBatchInitialized = true;
+		}
+	}
 
+	void DebugShapes::TryResolvePSOs()
+	{
 		ResourceManager* resources = ResourceManager::GetInstance();
 		if (!resources)
 			return;
 
-		if (!mShapePSO)
-			mShapePSO = resources->GetPSO(DEBUG_SHAPE_PSO);
-		if (!mLinePSO)
-			mLinePSO = resources->GetPSO(DEBUG_LINE_PSO);
+		if (!mShapePSO && !mShapePsoLookupAttempted)
+		{
+			mShapePsoLookupAttempted = true;
+			mShapePSO				 = resources->GetPSO(DEBUG_SHAPE_PSO);
+		}
+		if (!mLinePSO && !mLinePsoLookupAttempted)
+		{
+			mLinePsoLookupAttempted = true;
+			mLinePSO				= resources->GetPSO(DEBUG_LINE_PSO);
+		}
+	}
 
+	void DebugShapes::ResolvePSOsAfterResourcesLoaded()
+	{
+		if (!mShapePSO)
+			mShapePsoLookupAttempted = false;
+		if (!mLinePSO)
+			mLinePsoLookupAttempted = false;
+		TryResolvePSOs();
+	}
+
+	void DebugShapes::Initialize(DX11Renderer* renderer)
+	{
+		BindRenderer(renderer);
+		TryResolvePSOs();
 		mCamera = ResolveGameCamera();
 	}
 
@@ -163,8 +192,9 @@ namespace DX11
 		if (!pendingLines || !lineVertices || !lineBatch || pendingLines->GetSize() < 1)
 			return;
 
-		if (!mLinePSO || !mRenderer)
-			Initialize(renderer);
+		BindRenderer(renderer);
+		if (!mLinePSO)
+			TryResolvePSOs();
 
 		const size_t segmentCount = pendingLines->GetSize();
 		lineVertices->Clear();
@@ -214,8 +244,9 @@ namespace DX11
 		if (!renderer)
 			return;
 
-		if (!mShapePSO || !mRenderer)
-			Initialize(renderer);
+		BindRenderer(renderer);
+		if (!mShapePSO)
+			TryResolvePSOs();
 
 		if (mShapes && mShapes->GetSize() > 0)
 		{
@@ -256,9 +287,9 @@ namespace DX11
 		if (mLineState)
 		{
 			if (mLineState->pendingLines)
-				mLineState->pendingLines->Clear();
+				mLineState->pendingLines->ReleaseStorageForShutdown();
 			if (mLineState->lineVertices)
-				mLineState->lineVertices->Clear();
+				mLineState->lineVertices->ReleaseStorageForShutdown();
 		}
 
 		if (!mShapes || mShapes->GetSize() < 1)
@@ -269,7 +300,7 @@ namespace DX11
 			delete (*iter);
 			(*iter) = nullptr;
 		}
-		mShapes->Clear();
+		mShapes->ReleaseStorageForShutdown();
 	}
 
 	DebugShapes* DebugShapes::mInstance = nullptr;

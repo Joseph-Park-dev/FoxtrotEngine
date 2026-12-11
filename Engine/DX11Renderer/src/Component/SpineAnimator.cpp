@@ -115,6 +115,7 @@ namespace DX11
 	void SpineAnimator::Initialize()
 	{
 		MeshRenderer::Initialize();
+		TryBindDefaultPSO(ChunkKey::SpineAnimator::PSO);
 	}
 
 	/// @brief Provides an empty lifecycle or extension hook for this implementation.
@@ -150,8 +151,6 @@ namespace DX11
 			return;
 
 		if (!GetPSO())
-			SetPSO(ResourceManager::GetInstance()->GetPSO(ChunkKey::SpineAnimator::PSO));
-		if (!GetPSO())
 			return;
 
 		static_cast<FTSpineAnimation*>(GetMeshGroup())
@@ -167,7 +166,7 @@ namespace DX11
 		, mTimeScale(1.f)
 		, mUsePhysics(spine::Physics_None)
 	{
-		SetPSO(DX11::ResourceManager::GetInstance()->GetPSO(ChunkKey::SpineAnimator::PSO));
+		TryBindDefaultPSO(ChunkKey::SpineAnimator::PSO);
 	}
 
 	/// @brief Copies this object's state into the requested target or attaches its clone to the target actor.
@@ -237,8 +236,6 @@ namespace DX11
 		if (!GetMeshGroup() || !GetOwner() || !GetOwner()->GetTransform())
 			return;
 
-		if (!GetPSO())
-			SetPSO(ResourceManager::GetInstance()->GetPSO(ChunkKey::SpineAnimator::PSO));
 		if (!GetPSO())
 			return;
 

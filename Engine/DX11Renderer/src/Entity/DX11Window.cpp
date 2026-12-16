@@ -18,6 +18,22 @@ namespace DX11
 	using namespace Core;
 	using namespace Microsoft::WRL;
 
+	namespace
+	{
+		FTRectArea* CreateOwnedRenderArea(Renderer::IRenderArea* rndArea, unsigned int width, unsigned int height)
+		{
+			FTRectArea* owned = DBG_NEW FTRectArea(0.f, 0.f, static_cast<float>(width), static_cast<float>(height), 0.f);
+			if (!rndArea)
+				return owned;
+
+			if (FTRectArea* source = static_cast<FTRectArea*>(rndArea))
+				owned->Set(source->GetCenter(), source->GetSize(), source->GetRotAngle());
+			// CreateAppWindow callers transfer rndArea ownership; clone then free the input.
+			delete rndArea;
+			return owned;
+		}
+	} // namespace
+
 	/// @brief Initializes the services and state required before this object's runtime lifecycle begins.
 	/// @param windowMode Window presentation mode.
 	/// @return True if the operation succeeds or the tested condition holds; otherwise false.
@@ -203,7 +219,7 @@ namespace DX11
         , mTitle(DBG_NEW Common::FTDS::String(title))
 		, mWidth(width)
 		, mHeight(height)
-		, mRenderArea(static_cast<FTRectArea*>(rndArea))
+		, mRenderArea(CreateOwnedRenderArea(rndArea, width, height))
 	{
 		this->Initialize(WS_OVERLAPPED);
 	}
@@ -221,7 +237,7 @@ namespace DX11
         , mTitle(DBG_NEW Common::FTDS::String(title))
 		, mWidth(width)
 		, mHeight(height)
-		, mRenderArea(static_cast<FTRectArea*>(rndArea))
+		, mRenderArea(CreateOwnedRenderArea(rndArea, width, height))
 	{
 		this->Initialize(WS_OVERLAPPED, proc, params);
 	}
@@ -233,7 +249,9 @@ namespace DX11
         FtDestroyNativeWindow(mWinHandle);
         mWinHandle = nullptr;
         delete mTitle;
+		mTitle = nullptr;
 		delete mRenderArea;
+		mRenderArea = nullptr;
 	}
 
 	/// @brief Creates a render-target view for the supplied texture.

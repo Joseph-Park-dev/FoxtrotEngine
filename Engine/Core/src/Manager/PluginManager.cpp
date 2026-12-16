@@ -20,8 +20,7 @@ namespace
 	template <typename Fn>
 	void ForEachPlugin(std::vector<Common::IPlugin*>& order, Fn&& fn)
 	{
-		const std::vector<Common::IPlugin*> snapshot = order;
-		for (Common::IPlugin* plugin : snapshot)
+		for (Common::IPlugin* plugin : order)
 		{
 			if (!plugin)
 				continue;
@@ -50,6 +49,7 @@ namespace
 
 namespace Core
 {
+	void DestroyReloadedComponentSaves();
 	struct ReloadedComponentSave;
 	std::list<ReloadedComponentSave>& ReloadedComponentSaves();
 	Common::FTDS::DynamicArray<const void*>& SuspendedComponentRendering();
@@ -87,7 +87,7 @@ namespace Core
 			mPlugins = nullptr;
 		}
 		mOrder.clear();
-		ReloadedComponentSaves().clear();
+		DestroyReloadedComponentSaves();
 		SuspendedComponentRendering().ReleaseStorageForShutdown();
 	}
 
@@ -300,10 +300,19 @@ namespace Core
 		std::list<Common::FTDS::String> Lines;
 	};
 
+	std::list<ReloadedComponentSave>* gReloadedComponentSaves = nullptr;
+
 	std::list<ReloadedComponentSave>& ReloadedComponentSaves()
 	{
-		static std::list<ReloadedComponentSave> saves;
-		return saves;
+		if (!gReloadedComponentSaves)
+			gReloadedComponentSaves = DBG_NEW std::list<ReloadedComponentSave>();
+		return *gReloadedComponentSaves;
+	}
+
+	void DestroyReloadedComponentSaves()
+	{
+		delete gReloadedComponentSaves;
+		gReloadedComponentSaves = nullptr;
 	}
 
 	/// @brief Saves a component while its module is still loaded, then removes it from the actor.
@@ -360,7 +369,9 @@ namespace Core
 	/// @brief Drops component packs captured for a module reload.
 	void ClearReloadedComponentSaves()
 	{
-		ReloadedComponentSaves().clear();
+		if (!gReloadedComponentSaves)
+			return;
+		gReloadedComponentSaves->clear();
 	}
 } // namespace Core
 

@@ -67,17 +67,47 @@ namespace Common
 			}
 		};
 
+		std::unordered_map<std::ifstream*, StreamPacks*>* gLoadPacks = nullptr;
+
 		std::unordered_map<std::ifstream*, StreamPacks*>& LoadPacks()
 		{
-			static std::unordered_map<std::ifstream*, StreamPacks*> packs;
-			return packs;
+			if (!gLoadPacks)
+				gLoadPacks = DBG_NEW std::unordered_map<std::ifstream*, StreamPacks*>();
+			return *gLoadPacks;
+		}
+
+		void ReleaseLoadPacks()
+		{
+			if (!gLoadPacks)
+				return;
+			for (std::unordered_map<std::ifstream*, StreamPacks*>::iterator it = gLoadPacks->begin(); it != gLoadPacks->end(); ++it)
+				delete it->second;
+			delete gLoadPacks;
+			gLoadPacks = nullptr;
+		}
+
+		struct ChunkSaveStacks
+		{
+			std::list<Common::FTDS::String> DataBuffer;
+			std::list<int>					ItemCounts;
+			std::list<Common::FTDS::String> CurrentDataPack;
+		};
+
+		ChunkSaveStacks* gChunkSaveStacks = nullptr;
+
+		ChunkSaveStacks& Stacks()
+		{
+			if (!gChunkSaveStacks)
+				gChunkSaveStacks = DBG_NEW ChunkSaveStacks();
+			return *gChunkSaveStacks;
 		}
 
 		StreamPacks* FindPacks(std::ifstream& ifs)
 		{
-			std::unordered_map<std::ifstream*, StreamPacks*>&		   packs = LoadPacks();
-			std::unordered_map<std::ifstream*, StreamPacks*>::iterator found = packs.find(&ifs);
-			if (found == packs.end())
+			if (!gLoadPacks)
+				return nullptr;
+			std::unordered_map<std::ifstream*, StreamPacks*>::iterator found = gLoadPacks->find(&ifs);
+			if (found == gLoadPacks->end())
 				return nullptr;
 			return found->second;
 		}
@@ -106,9 +136,10 @@ namespace Common
 
 		void PopFinishedPacks(std::ifstream& ifs)
 		{
-			std::unordered_map<std::ifstream*, StreamPacks*>&		   packs = LoadPacks();
-			std::unordered_map<std::ifstream*, StreamPacks*>::iterator found = packs.find(&ifs);
-			if (found == packs.end())
+			if (!gLoadPacks)
+				return;
+			std::unordered_map<std::ifstream*, StreamPacks*>::iterator found = gLoadPacks->find(&ifs);
+			if (found == gLoadPacks->end())
 				return;
 
 			StreamPacks* state = found->second;
@@ -118,18 +149,19 @@ namespace Common
 				return;
 
 			delete state;
-			packs.erase(found);
+			gLoadPacks->erase(found);
 		}
 
 		void DetachStreamPacks(std::ifstream& ifs)
 		{
-			std::unordered_map<std::ifstream*, StreamPacks*>&		   packs = LoadPacks();
-			std::unordered_map<std::ifstream*, StreamPacks*>::iterator found = packs.find(&ifs);
-			if (found == packs.end())
+			if (!gLoadPacks)
+				return;
+			std::unordered_map<std::ifstream*, StreamPacks*>::iterator found = gLoadPacks->find(&ifs);
+			if (found == gLoadPacks->end())
 				return;
 
 			delete found->second;
-			packs.erase(found);
+			gLoadPacks->erase(found);
 		}
 
 		bool IsPackHeader(const Common::FTDS::String& line)
@@ -344,9 +376,6 @@ namespace Common
 		}
 	} // namespace
 
-	std::list<Common::FTDS::String> Common::FileIOHelper::mDataBuffer	   = {};
-	std::list<int>					Common::FileIOHelper::mItemCounts	   = {};
-	std::list<Common::FTDS::String> Common::FileIOHelper::mCurrentDataPack = {};
 	size_t							Common::FileIOHelper::mDataPackIdent   = 0;
 	Common::FTDS::String			Common::FileIOHelper::mItemIdent	   = Common::FTDS::String(mDataPackIdent, '\t');
 
@@ -1073,15 +1102,15 @@ namespace Common
 	/// @param dataPackKey Key identifying the serialized data-pack section.
 	void FileIOHelper::BeginDataPackSave(std::ofstream& ofs, Common::FTDS::String dataPackKey)
 	{
-		mDataPackIdent = mItemCounts.size();
+		mDataPackIdent = Stacks().ItemCounts.size();
 		mItemIdent	   = Common::FTDS::String(mDataPackIdent + 1, '\t');
 
-		if (0 < mItemCounts.size())
+		if (0 < Stacks().ItemCounts.size())
 		{
-			++mItemCounts.back();
+			++Stacks().ItemCounts.back();
 		}
-		mItemCounts.push_back(0);
-		mCurrentDataPack.push_back(dataPackKey);
+		Stacks().ItemCounts.push_back(0);
+		Stacks().CurrentDataPack.push_back(dataPackKey);
 	}
 
 	/// @brief Writes the closing marker for the current .chunk data pack.
@@ -1089,17 +1118,17 @@ namespace Common
 	/// @param dataPackKey Key identifying the serialized data-pack section.
 	void FileIOHelper::EndDataPackSave(std::ofstream& ofs, Common::FTDS::String dataPackKey)
 	{
-		assert(mCurrentDataPack.back() == dataPackKey);
+		assert(Stacks().CurrentDataPack.back() == dataPackKey);
 
-		int itemCount = mItemCounts.back();
-		mItemCounts.pop_back();
-		mCurrentDataPack.pop_back();
-		mDataPackIdent = mItemCounts.size();
+		int itemCount = Stacks().ItemCounts.back();
+		Stacks().ItemCounts.pop_back();
+		Stacks().CurrentDataPack.pop_back();
+		mDataPackIdent = Stacks().ItemCounts.size();
 		mItemIdent	   = Common::FTDS::String(mDataPackIdent + 1, '\t');
 
 		// Returning to the datapack ident level
 		Common::FTDS::String title = Common::FTDS::String(mDataPackIdent, '\t') + dataPackKey.C_Str() + "<" + std::to_string(itemCount).c_str() + ">";
-		mDataBuffer.push_back(title);
+		Stacks().DataBuffer.push_back(title);
 	}
 
 	/// @brief Flushes the accumulated serialization buffer to the output stream.
@@ -1107,19 +1136,21 @@ namespace Common
 	void FileIOHelper::SaveBufferToFile(std::ofstream& ofs)
 	{
 		// Key & Value pairs = size() * 2
-		std::list<Common::FTDS::String>::reverse_iterator iter = mDataBuffer.rbegin();
-		for (; iter != mDataBuffer.rend(); ++iter)
+		std::list<Common::FTDS::String>::reverse_iterator iter = Stacks().DataBuffer.rbegin();
+		for (; iter != Stacks().DataBuffer.rend(); ++iter)
 		{
 			ofs << (*iter).C_Str() << '\n';
 		}
-		mDataBuffer.clear();
+		Stacks().DataBuffer.clear();
 	}
 
 	/// @brief Reports whether a data-pack save is not already open.
 	/// @return True when no save pack is on the stack.
 	bool FileIOHelper::IsSaveStackClear()
 	{
-		return mItemCounts.empty() && mCurrentDataPack.empty();
+		if (!gChunkSaveStacks)
+			return true;
+		return gChunkSaveStacks->ItemCounts.empty() && gChunkSaveStacks->CurrentDataPack.empty();
 	}
 
 	/// @brief Moves the accumulated save lines into the destination and clears the buffer.
@@ -1127,14 +1158,14 @@ namespace Common
 	void FileIOHelper::TakeSaveBuffer(std::list<Common::FTDS::String>& lines)
 	{
 		lines.clear();
-		lines.splice(lines.end(), mDataBuffer);
+		lines.splice(lines.end(), Stacks().DataBuffer);
 	}
 
 	/// @brief Puts lines back into the save buffer without counting them as a new pack.
 	/// @param lines Lines to restore. The list is emptied.
 	void FileIOHelper::RestoreSaveBuffer(std::list<Common::FTDS::String>& lines)
 	{
-		mDataBuffer.splice(mDataBuffer.end(), lines);
+		Stacks().DataBuffer.splice(Stacks().DataBuffer.end(), lines);
 	}
 
 	/// @brief Appends one previously captured pack to the open save and counts it as one item.
@@ -1144,9 +1175,9 @@ namespace Common
 		if (lines.empty())
 			return;
 		for (const Common::FTDS::String& line : lines)
-			mDataBuffer.push_back(line);
-		if (!mItemCounts.empty())
-			++mItemCounts.back();
+			Stacks().DataBuffer.push_back(line);
+		if (!Stacks().ItemCounts.empty())
+			++Stacks().ItemCounts.back();
 	}
 
 	/// @brief Writes a named vector3 value in the engine's .chunk text format.
@@ -1159,8 +1190,8 @@ namespace Common
 		Common::FTDS::String itemTitle = mItemIdent + valName + "[Vector3]" + "\n";
 		Common::FTDS::String item	   = mItemIdent +
 			"(" + std::to_string(vec3.x).c_str() + "," + std::to_string(vec3.y).c_str() + "," + std::to_string(vec3.z).c_str() + ")";
-		mDataBuffer.push_back(itemTitle + item);
-		++mItemCounts.back();
+		Stacks().DataBuffer.push_back(itemTitle + item);
+		++Stacks().ItemCounts.back();
 	}
 
 	/// @brief Writes a named vector2 value in the engine's .chunk text format.
@@ -1172,8 +1203,8 @@ namespace Common
 	{
 		Common::FTDS::String itemTitle = mItemIdent + valName + "[Vector2]" + "\n";
 		Common::FTDS::String item	   = mItemIdent + "(" + std::to_string(vec2.x).c_str() + "," + std::to_string(vec2.y).c_str() + ")";
-		mDataBuffer.push_back(itemTitle + item);
-		++mItemCounts.back();
+		Stacks().DataBuffer.push_back(itemTitle + item);
+		++Stacks().ItemCounts.back();
 	}
 
 	/// @brief Writes a named vector4 value in the engine's .chunk text format.
@@ -1190,8 +1221,8 @@ namespace Common
 			std::to_string(vec4.x).c_str() + "," + std::to_string(vec4.y).c_str() +
 			std::to_string(vec4.z).c_str() + "," + std::to_string(vec4.w).c_str() +
 			")";
-		mDataBuffer.push_back(itemTitle + item);
-		++mItemCounts.back();
+		Stacks().DataBuffer.push_back(itemTitle + item);
+		++Stacks().ItemCounts.back();
 	}
 
 	/// @brief Writes a named int value in the engine's .chunk text format.
@@ -1203,8 +1234,8 @@ namespace Common
 	{
 		Common::FTDS::String itemTitle = mItemIdent + valName + "[int]" + "\n";
 		Common::FTDS::String item	   = mItemIdent + std::to_string(intVal).c_str();
-		mDataBuffer.push_back(itemTitle + item);
-		++mItemCounts.back();
+		Stacks().DataBuffer.push_back(itemTitle + item);
+		++Stacks().ItemCounts.back();
 	}
 
 	/// @brief Writes a named unsigned int value in the engine's .chunk text format.
@@ -1216,8 +1247,8 @@ namespace Common
 	{
 		Common::FTDS::String itemTitle = mItemIdent + valName + "[unsigned int]" + "\n";
 		Common::FTDS::String item	   = mItemIdent + std::to_string(intVal).c_str();
-		mDataBuffer.push_back(itemTitle + item);
-		++mItemCounts.back();
+		Stacks().DataBuffer.push_back(itemTitle + item);
+		++Stacks().ItemCounts.back();
 	}
 
 	/// @brief Writes a named size value in the engine's .chunk text format.
@@ -1229,8 +1260,8 @@ namespace Common
 	{
 		Common::FTDS::String itemTitle = mItemIdent + valName + "[size]" + "\n";
 		Common::FTDS::String item	   = mItemIdent + std::to_string(sizeVal).c_str();
-		mDataBuffer.push_back(itemTitle + item);
-		++mItemCounts.back();
+		Stacks().DataBuffer.push_back(itemTitle + item);
+		++Stacks().ItemCounts.back();
 	}
 
 	/// @brief Writes a named float value in the engine's .chunk text format.
@@ -1242,8 +1273,8 @@ namespace Common
 	{
 		Common::FTDS::String itemTitle = mItemIdent + valName + "[float]" + "\n";
 		Common::FTDS::String item	   = mItemIdent + std::to_string(floatVal).c_str();
-		mDataBuffer.push_back(itemTitle + item);
-		++mItemCounts.back();
+		Stacks().DataBuffer.push_back(itemTitle + item);
+		++Stacks().ItemCounts.back();
 	}
 
 	/// @brief Writes a named string value in the engine's .chunk text format.
@@ -1255,8 +1286,8 @@ namespace Common
 	{
 		Common::FTDS::String itemTitle = mItemIdent + valName + "[string]" + "\n";
 		Common::FTDS::String item	   = mItemIdent + strVal;
-		mDataBuffer.push_back(itemTitle + item);
-		++mItemCounts.back();
+		Stacks().DataBuffer.push_back(itemTitle + item);
+		++Stacks().ItemCounts.back();
 	}
 
 	/// @brief Writes a named string value in the engine's .chunk text format.
@@ -1268,8 +1299,8 @@ namespace Common
 	{
 		Common::FTDS::String itemTitle = mItemIdent + valName + "[string]" + "\n";
 		Common::FTDS::String item	   = mItemIdent + strVal.C_Str();
-		mDataBuffer.push_back(itemTitle + item);
-		++mItemCounts.back();
+		Stacks().DataBuffer.push_back(itemTitle + item);
+		++Stacks().ItemCounts.back();
 	}
 
 	/// @brief Writes a named string value in the engine's .chunk text format.
@@ -1281,8 +1312,8 @@ namespace Common
 	{
 		Common::FTDS::String itemTitle = mItemIdent + valName + "[string]" + "\n";
 		Common::FTDS::String item	   = mItemIdent + strVal->C_Str();
-		mDataBuffer.push_back(itemTitle + item);
-		++mItemCounts.back();
+		Stacks().DataBuffer.push_back(itemTitle + item);
+		++Stacks().ItemCounts.back();
 	}
 
 	/// @brief Writes a named string value in the engine's .chunk text format.
@@ -1294,8 +1325,8 @@ namespace Common
 	{
 		Common::FTDS::String itemTitle = mItemIdent + valName + "[string]" + "\n";
 		Common::FTDS::String item	   = mItemIdent + strVal;
-		mDataBuffer.push_back(itemTitle + item);
-		++mItemCounts.back();
+		Stacks().DataBuffer.push_back(itemTitle + item);
+		++Stacks().ItemCounts.back();
 	}
 
 	/// @brief Writes a named bool value in the engine's .chunk text format.
@@ -1307,8 +1338,8 @@ namespace Common
 	{
 		Common::FTDS::String itemTitle = mItemIdent + valName + "[bool]" + "\n";
 		Common::FTDS::String item	   = mItemIdent + ToString(boolVal);
-		mDataBuffer.push_back(itemTitle + item);
-		++mItemCounts.back();
+		Stacks().DataBuffer.push_back(itemTitle + item);
+		++Stacks().ItemCounts.back();
 	}
 
 	/// @brief Returns the line used by this file iohelper.
@@ -1355,17 +1386,13 @@ namespace Common
 
 	void FileIOHelper::ReleaseAllBufferedLoads()
 	{
-		std::unordered_map<std::ifstream*, StreamPacks*>& packs = LoadPacks();
-		for (std::unordered_map<std::ifstream*, StreamPacks*>::iterator it = packs.begin(); it != packs.end(); ++it)
-			delete it->second;
-		packs.clear();
+		ReleaseLoadPacks();
 	}
 
 	void FileIOHelper::ReleaseSaveBuffers()
 	{
-		mDataBuffer.clear();
-		mItemCounts.clear();
-		mCurrentDataPack.clear();
+		delete gChunkSaveStacks;
+		gChunkSaveStacks = nullptr;
 		mDataPackIdent = 0;
 		mItemIdent.ReleaseStorageForShutdown();
 	}

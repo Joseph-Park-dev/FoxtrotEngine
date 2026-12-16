@@ -10,6 +10,9 @@
 
 #include "EditorLayer.h"
 
+#include <Windows.h>
+#include <shellapi.h>
+#include <cstring>
 #include <filesystem>
 #include <string>
 #include <unordered_map>
@@ -34,6 +37,7 @@
 #include "ResourceSystem/FTResource.h"
 
 #include "Renderer/IWindow.h"
+#include "Renderer/DX11Window.h"
 #include "Renderer/FTRectArea.h"
 #include "InputSystem/IInputDevice.h"
 #include "EditorRenderer.h"
@@ -41,6 +45,7 @@
 #include "FileSystem/FileTypes.h"
 
 #include "ResourceSystem/ResPath.h"
+#include "EditorFtConfig.h"
 #include "Plugin/GetFunc.h"
 #include "Manager/AnimationManager.h"
 #include "FileSystem/DLLPath.h"
@@ -107,12 +112,65 @@ namespace Editor
 {
 	using namespace Core;
 
+	namespace
+	{
+		constexpr const char* kFileMenuLabels[] = { "New Project", "Open Project", "Save", "Save As", "Open" };
+		constexpr size_t	  kFileMenuLabelCount = sizeof(kFileMenuLabels) / sizeof(kFileMenuLabels[0]);
+
+		std::string WideToUtf8(LPCWSTR wide)
+		{
+			if (!wide)
+				return {};
+			const int bytes = WideCharToMultiByte(CP_UTF8, 0, wide, -1, nullptr, 0, nullptr, nullptr);
+			if (bytes <= 1)
+				return {};
+			std::string utf8(static_cast<size_t>(bytes - 1), '\0');
+			WideCharToMultiByte(CP_UTF8, 0, wide, -1, utf8.data(), bytes, nullptr, nullptr);
+			return utf8;
+		}
+
+		bool TryParseCommandLineProjectPath(std::string& outPath)
+		{
+			int		argc = 0;
+			LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+			if (!argv)
+				return false;
+
+			const char* prefix	 = "--project";
+			const size_t prefixLen = std::strlen(prefix);
+			bool		 found	 = false;
+			for (int i = 1; i < argc; ++i)
+			{
+				const std::string arg = WideToUtf8(argv[i]);
+				if (arg.rfind(prefix, 0) != 0)
+					continue;
+
+				if (arg.size() == prefixLen && i + 1 < argc)
+				{
+					outPath = WideToUtf8(argv[i + 1]);
+					found	= true;
+					break;
+				}
+				if (prefixLen < arg.size() && arg[prefixLen] == '=')
+				{
+					outPath = arg.substr(prefixLen + 1);
+					found	= true;
+					break;
+				}
+			}
+
+			LocalFree(argv);
+			return found && !outPath.empty();
+		}
+	} // namespace
+
 	/// @brief Initializes the services and state required before this object's runtime lifecycle begins.
 	/// @param renderer Renderer providing the graphics device and current render state.
 	void EditorLayer::Initialize(Core::IRenderer* renderer)
 	{
 		RegisterTagManagerEditorCallbacks();
 		LoadEditorConfig();
+		mProjectGateActive = true;
 
 		mGetProjPathFunc	 = Core::GetFunc<GET_PROJ_PATH_FUNC>(Common::DLLPath::CORE_EDITOR, ProcName::GetProjectPath);
 		mGetChunkPathFunc	 = Core::GetFunc<GET_CHUNK_PATH_FUNC>(Common::DLLPath::CORE_EDITOR, ProcName::GetChunkPath);
@@ -134,6 +192,214 @@ namespace Editor
 			if (resService)
 				mResService->PushBack(static_cast<Core::IEditorResourceService*>(resService));
 		}
+
+		std::string commandLineProject;
+		if (TryParseCommandLineProjectPath(commandLineProject) && ProjectExists(commandLineProject))
+			OpenProject(commandLineProject);
+	}
+
+	/// @brief Fills the editor viewport while the project gate is active.
+	void EditorLayer::DisplayProjectGateBackdrop()
+	{
+		const ImGuiViewport* viewport = ImGui::GetMainViewport();
+		ImGui::SetNextWindowPos(viewport->Pos);
+		ImGui::SetNextWindowSize(viewport->Size);
+
+		const ImGuiWindowFlags backdropFlags =
+			ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
+			ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoBringToFrontOnFocus;
+
+		ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.f);
+		ImGui::Begin("##ProjectGateBackdrop", nullptr, backdropFlags);
+		ImGui::PopStyleVar();
+		ImGui::End();
+	}
+
+	/// @brief Hard gate shown until a Foxtrot project directory is active.
+	void EditorLayer::DisplayStartupProjectModal()
+	{
+		const char* windowId = "StartupProject";
+		ImVec2		center	= ImGui::GetMainViewport()->GetCenter();
+		ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+		ImGui::SetNextWindowSize(ImVec2(560.f, 400.f), ImGuiCond_FirstUseEver);
+
+		const ImGuiWindowFlags windowFlags =
+			ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoSavedSettings;
+
+		if (!ImGui::Begin(windowId, nullptr, windowFlags))
+		{
+			ImGui::End();
+			return;
+		}
+
+		ImGui::TextUnformatted("Foxtrot Engine");
+		ImGui::Separator();
+
+		const float columnWidth =
+			(ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
+		if (ImGui::Button("New project", ImVec2(columnWidth, 0.f)))
+		{
+			mFileMenuEvent				 = FileMenuEvents::NewProject;
+			mPendingStartupFolderDialog = true;
+		}
+		ImGui::SameLine();
+		if (ImGui::Button("Load project", ImVec2(columnWidth, 0.f)))
+		{
+			mFileMenuEvent				 = FileMenuEvents::OpenProject;
+			mPendingStartupFolderDialog = true;
+		}
+
+		ImGui::Spacing();
+		ImGui::Separator();
+		ImGui::TextUnformatted("Recent projects");
+
+		const ImVec2 recentRegion = ImGui::GetContentRegionAvail();
+		if (ImGui::BeginChild("StartupRecentProjects", recentRegion, true))
+		{
+			Common::FTDS::DynamicArray<Common::FTDS::String>* paths = mRecentProjects.GetPaths();
+			size_t												count = paths ? paths->GetSize() : 0;
+			const float removeWidth = ImGui::GetFrameHeight();
+
+			for (size_t i = 0; i < count;)
+			{
+				const char* path = paths->At(i).C_Str();
+				if (!EditorRecentProjects::IsStoredPathReadable(path))
+				{
+					mRecentProjects.RemoveAt(i);
+					SaveEditorConfig();
+					count = paths->GetSize();
+					continue;
+				}
+
+				ImGui::PushID(static_cast<int>(i));
+
+				const float pathWidth =
+					ImGui::GetContentRegionAvail().x - removeWidth - ImGui::GetStyle().ItemSpacing.x;
+				if (ImGui::Button(path, ImVec2(pathWidth, 0.f)))
+				{
+					std::string selected(path);
+					OpenProject(selected);
+				}
+				ImGui::SameLine(0.f, ImGui::GetStyle().ItemSpacing.x);
+				if (ImGui::Button("X", ImVec2(removeWidth, 0.f)))
+				{
+					mRecentProjects.RemoveAt(i);
+					SaveEditorConfig();
+					ImGui::PopID();
+					count = paths->GetSize();
+					continue;
+				}
+
+				ImGui::PopID();
+				++i;
+			}
+
+			if (count == 0)
+				ImGui::TextUnformatted("(No recent projects)");
+		}
+		ImGui::EndChild();
+
+		ImGui::End();
+	}
+
+	/// @brief Handles ImGuiFileDialog for file-menu project and chunk actions.
+	void EditorLayer::ProcessFileMenuDialogs(const char* const* fileMenu, size_t labelCount)
+	{
+		if (!fileMenu || labelCount < kFileMenuLabelCount)
+			return;
+
+		switch (mFileMenuEvent)
+		{
+			case FileMenuEvents::None:
+				if (!mProjectGateActive)
+					ImGuiFileDialog::Instance()->Close();
+				break;
+
+			case FileMenuEvents::NewProject:
+			{
+				if (mPendingStartupFolderDialog)
+				{
+					IGFD::FileDialogConfig config;
+					config.flags = ImGuiFileDialogFlags_Modal;
+					ImGuiFileDialog::Instance()->OpenDialog(fileMenu[0], "Choose Directory", nullptr, config);
+					mPendingStartupFolderDialog = false;
+				}
+				if (ImGuiFileDialog::Instance()->Display(fileMenu[0]))
+				{
+					if (ImGuiFileDialog::Instance()->IsOk())
+					{
+						std::string path = ImGuiFileDialog::Instance()->GetCurrentPath();
+						CreateNewProject(path);
+						if (ProjectExists(path))
+							OpenProject(path);
+					}
+					mFileMenuEvent = FileMenuEvents::None;
+				}
+				break;
+			}
+
+			case FileMenuEvents::OpenProject:
+			{
+				if (mPendingStartupFolderDialog)
+				{
+					IGFD::FileDialogConfig config;
+					config.flags = ImGuiFileDialogFlags_Modal;
+					ImGuiFileDialog::Instance()->OpenDialog(fileMenu[1], "Choose Directory", nullptr, config);
+					mPendingStartupFolderDialog = false;
+				}
+				if (ImGuiFileDialog::Instance()->Display(fileMenu[1]))
+				{
+					if (ImGuiFileDialog::Instance()->IsOk())
+					{
+						std::string path = ImGuiFileDialog::Instance()->GetCurrentPath();
+						OpenProject(path);
+					}
+					mFileMenuEvent = FileMenuEvents::None;
+				}
+				break;
+			}
+			case FileMenuEvents::Save:
+			{
+				if (ImGuiFileDialog::Instance()->Display(fileMenu[2]))
+				{
+					if (ImGuiFileDialog::Instance()->IsOk())
+					{
+						std::string path = ImGuiFileDialog::Instance()->GetFilePathName();
+						Save(path);
+					}
+					mFileMenuEvent = FileMenuEvents::None;
+				}
+				break;
+			}
+			case FileMenuEvents::SaveAs:
+			{
+				if (ImGuiFileDialog::Instance()->Display(fileMenu[3]))
+				{
+					if (ImGuiFileDialog::Instance()->IsOk())
+					{
+						std::string path = ImGuiFileDialog::Instance()->GetFilePathName();
+						SaveAs(path);
+					}
+					mFileMenuEvent = FileMenuEvents::None;
+				}
+				break;
+			}
+			case FileMenuEvents::Open:
+			{
+				if (ImGuiFileDialog::Instance()->Display(fileMenu[4]))
+				{
+					if (ImGuiFileDialog::Instance()->IsOk())
+					{
+						std::string path = ImGuiFileDialog::Instance()->GetFilePathName();
+						Open(path);
+					}
+					mFileMenuEvent = FileMenuEvents::None;
+				}
+				break;
+			}
+			default:
+				break;
+		}
 	}
 
 	/// @brief Advances frame-dependent state using the current time step.
@@ -143,9 +409,16 @@ namespace Editor
 	/// @param renderer Renderer providing the graphics device and current render state.
 	/// @param gameCam Camera used to render the game scene.
 	/// @param editorCam Camera used for editor navigation.
-	void EditorLayer::Update(float deltaTime, Core::IWindow* editorWin, Core::IInputDevice* input, Core::IRenderer* renderer, Core::ICamera* gameCam, Editor::EditorCamera* editorCam)
+	void EditorLayer::Update(float deltaTime, Core::IWindow* editorWin, Core::IWindow* gameWin, Core::IInputDevice* input, Core::IRenderer* renderer, Core::ICamera* gameCam, Editor::EditorCamera* editorCam)
 	{
 		PollGameDllCommand();
+
+		mGameWindow = gameWin;
+		if (mPendingGameWindowApply && mGameWindow)
+		{
+			ApplyGameWindowSettings();
+			mPendingGameWindowApply = false;
+		}
 
 		mGizmo.BlockWindowMove();
 		ImGui_ImplDX11_NewFrame();
@@ -153,7 +426,6 @@ namespace Editor
 		ImGui::NewFrame();
 		mGizmo.BeginFrame();
 
-		ImGui::DockSpaceOverViewport();
 		mSaveKeyPressed		 = ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey::ImGuiKey_S);
 		mSaveAsKeyPressed	 = ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey::ImGuiKey_LeftShift | ImGuiKey::ImGuiKey_S);
 		mOpenKeyPressed		 = ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey::ImGuiKey_O);
@@ -169,6 +441,18 @@ namespace Editor
 
 		CommandHistory::GetInstance()->Update();
 
+		if (mProjectGateActive)
+		{
+			DisplayProjectGateBackdrop();
+			DisplayStartupProjectModal();
+			ProcessFileMenuDialogs(kFileMenuLabels, kFileMenuLabelCount);
+			DisplayErrorMessage();
+			ImGui::EndFrame();
+			mGizmo.BlockWindowMove();
+			return;
+		}
+
+		ImGui::DockSpaceOverViewport();
 		DisplayMainMenuBar();
 		DisplayHierarchyMenu();
 		DisplayResourceMenu();
@@ -237,12 +521,24 @@ namespace Editor
 	/// @param opened Whether the editor window remains open.
 	void EditorLayer::AdjustGUI(bool* opened)
 	{
-		if (!ImGui::Begin("GUI Preferences", opened))
+		if (!ImGui::Begin("Editor Configuration", opened))
 			ImGui::End();
 		else
 		{
 			ImGuiIO& io = ImGui::GetIO();
 			CommandHistory::GetInstance()->UpdateFloatValue("Font Scale", io.FontGlobalScale);
+
+			ImGui::Separator();
+			ImGui::Text("Game Window");
+			CommandHistory::GetInstance()->UpdateIntValue("Width", mGameWindowWidth, 1, 7680, INTMOD_SPEED);
+			CommandHistory::GetInstance()->UpdateIntValue("Height", mGameWindowHeight, 1, 4320, INTMOD_SPEED);
+			CommandHistory::GetInstance()->UpdateBoolValue("Show Game Window", mShowGameWindow);
+
+			if (ImGui::Button("Apply"))
+			{
+				ApplyGameWindowSettings();
+				SaveEditorConfig();
+			}
 		}
 		ImGui::End();
 	}
@@ -250,37 +546,33 @@ namespace Editor
 	/// @brief Builds the editor's top-level menu bar.
 	void EditorLayer::DisplayMainMenuBar()
 	{
-		const size_t	  maxMenuEle		   = 5;
-		const std::string fileMenu[maxMenuEle] = { "New Project", "Open Project", "Save", "Save As", "Open" };
-
 		IGFD::FileDialogConfig config;
 		config.flags = ImGuiFileDialogFlags_Modal;
-
 		if (ImGui::BeginMainMenuBar())
 		{
-			std::string selection = {};
+			const char* selection = nullptr;
 			if (ImGui::Button("File"))
 				ImGui::OpenPopup("FilePopUp");
 
 			if (ImGui::BeginPopup("FilePopUp"))
 			{
-				for (size_t i = 0; i < maxMenuEle; ++i)
-					if (ImGui::Selectable(fileMenu[i].c_str()))
-						selection = fileMenu[i];
+				for (size_t i = 0; i < kFileMenuLabelCount; ++i)
+					if (ImGui::Selectable(kFileMenuLabels[i]))
+						selection = kFileMenuLabels[i];
 				ImGui::EndPopup();
 			}
 
-			if (selection == fileMenu[0])
+			if (selection == kFileMenuLabels[0])
 			{
-				ImGuiFileDialog::Instance()->OpenDialog(fileMenu[0], "Choose Directory", nullptr, config);
+				ImGuiFileDialog::Instance()->OpenDialog(kFileMenuLabels[0], "Choose Directory", nullptr, config);
 				mFileMenuEvent = FileMenuEvents::NewProject;
 			}
-			else if (selection == fileMenu[1])
+			else if (selection == kFileMenuLabels[1])
 			{
-				ImGuiFileDialog::Instance()->OpenDialog(fileMenu[1], "Choose Directory", nullptr, config);
+				ImGuiFileDialog::Instance()->OpenDialog(kFileMenuLabels[1], "Choose Directory", nullptr, config);
 				mFileMenuEvent = FileMenuEvents::OpenProject;
 			}
-			else if (selection == fileMenu[2] || mSaveKeyPressed)
+			else if (selection == kFileMenuLabels[2] || mSaveKeyPressed)
 			{
 				if (CHUNK_IS_SAVED)
 				{
@@ -295,26 +587,26 @@ namespace Editor
 				}
 				else
 				{
-					IGFD::FileDialogConfig config;
-					config.path = mGetProjPathFunc()->C_Str();
-					ImGuiFileDialog::Instance()->OpenDialog(fileMenu[2], "Choose Directory", Common::FileTypes::CHUNK, config);
+					IGFD::FileDialogConfig saveConfig;
+					saveConfig.path = mGetProjPathFunc()->C_Str();
+					ImGuiFileDialog::Instance()->OpenDialog(kFileMenuLabels[2], "Choose Directory", Common::FileTypes::CHUNK, saveConfig);
 					mFileMenuEvent = FileMenuEvents::Save;
 				}
 			}
-			else if (selection == fileMenu[3] || mSaveAsKeyPressed)
+			else if (selection == kFileMenuLabels[3] || mSaveAsKeyPressed)
 			{
-				IGFD::FileDialogConfig config;
-				config.path = mGetProjPathFunc()->C_Str();
-				ImGuiFileDialog::Instance()->OpenDialog(fileMenu[3], "Choose Directory", Common::FileTypes::CHUNK, config);
+				IGFD::FileDialogConfig saveAsConfig;
+				saveAsConfig.path = mGetProjPathFunc()->C_Str();
+				ImGuiFileDialog::Instance()->OpenDialog(kFileMenuLabels[3], "Choose Directory", Common::FileTypes::CHUNK, saveAsConfig);
 				mFileMenuEvent = FileMenuEvents::SaveAs;
 			}
-			else if (selection == fileMenu[4] || mOpenKeyPressed)
+			else if (selection == kFileMenuLabels[4] || mOpenKeyPressed)
 			{
 				if (!mGetProjPathFunc()->IsEmpty())
 				{
-					IGFD::FileDialogConfig config;
-					config.path = mGetProjPathFunc()->C_Str();
-					ImGuiFileDialog::Instance()->OpenDialog(fileMenu[4], "Choose File", Common::FileTypes::CHUNK, config);
+					IGFD::FileDialogConfig openConfig;
+					openConfig.path = mGetProjPathFunc()->C_Str();
+					ImGuiFileDialog::Instance()->OpenDialog(kFileMenuLabels[4], "Choose File", Common::FileTypes::CHUNK, openConfig);
 					mFileMenuEvent = FileMenuEvents::Open;
 				}
 			}
@@ -396,81 +688,7 @@ namespace Editor
 			ImGui::EndMainMenuBar();
 		}
 
-		switch (mFileMenuEvent)
-		{
-			case FileMenuEvents::None:
-				ImGuiFileDialog::Instance()->Close();
-				break;
-
-			case FileMenuEvents::NewProject:
-			{
-				if (ImGuiFileDialog::Instance()->Display(fileMenu[0]))
-				{
-					if (ImGuiFileDialog::Instance()->IsOk())
-					{
-						std::string path = ImGuiFileDialog::Instance()->GetCurrentPath();
-						CreateNewProject(path);
-					}
-					mFileMenuEvent = FileMenuEvents::None;
-				}
-				break;
-			}
-
-			case FileMenuEvents::OpenProject:
-			{
-				if (ImGuiFileDialog::Instance()->Display(fileMenu[1]))
-				{
-					if (ImGuiFileDialog::Instance()->IsOk())
-					{
-						std::string path = ImGuiFileDialog::Instance()->GetCurrentPath();
-						OpenProject(path);
-					}
-					mFileMenuEvent = FileMenuEvents::None;
-				}
-				break;
-			}
-			case FileMenuEvents::Save:
-			{
-				if (ImGuiFileDialog::Instance()->Display(fileMenu[2]))
-				{
-					if (ImGuiFileDialog::Instance()->IsOk())
-					{
-						std::string path = ImGuiFileDialog::Instance()->GetFilePathName();
-						Save(path);
-					}
-					mFileMenuEvent = FileMenuEvents::None;
-				}
-				break;
-			}
-			case FileMenuEvents::SaveAs:
-			{
-				if (ImGuiFileDialog::Instance()->Display(fileMenu[3]))
-				{
-					if (ImGuiFileDialog::Instance()->IsOk())
-					{
-						std::string path = ImGuiFileDialog::Instance()->GetFilePathName();
-						SaveAs(path);
-					}
-					mFileMenuEvent = FileMenuEvents::None;
-				}
-				break;
-			}
-			case FileMenuEvents::Open:
-			{
-				if (ImGuiFileDialog::Instance()->Display(fileMenu[4]))
-				{
-					if (ImGuiFileDialog::Instance()->IsOk())
-					{
-						std::string path = ImGuiFileDialog::Instance()->GetFilePathName();
-						Open(path);
-					}
-					mFileMenuEvent = FileMenuEvents::None;
-				}
-				break;
-			}
-			default:
-				break;
-		}
+		ProcessFileMenuDialogs(kFileMenuLabels, kFileMenuLabelCount);
 	}
 
 	/// @brief Builds the editor's edit menu, including command-history actions.
@@ -742,7 +960,7 @@ namespace Editor
 	/// @return True when the required project files or directory are present; otherwise false.
 	bool EditorLayer::ProjectExists(std::string projDir)
 	{
-		return std::filesystem::exists(projDir + "//Assets") && std::filesystem::exists(projDir + "//Builds") && std::filesystem::exists(projDir + "//Chunks") && std::filesystem::exists(projDir + "//FoxtrotEngine");
+		return EditorRecentProjects::IsValidFoxtrotProject(projDir.c_str());
 	}
 
 	/// @brief Displays an informational message through the platform's message UI.
@@ -975,10 +1193,12 @@ namespace Editor
 		return false;
 	}
 
+	// Freed in ShutDown. A function-local std::wstring keeps a debug-heap proxy until Editor.dll unloads.
+	std::wstring* gAttemptedGameDll = nullptr;
+
 	/// @brief Maps the open project's Game.dll when it is not the loaded module, then refreshes component factories.
 	void EditorLayer::RefreshGameBehaviors()
 	{
-		static std::wstring attempted;
 		Common::FTDS::String gamePath;
 		if (ResolveProjectGameDllPath(gamePath))
 		{
@@ -993,9 +1213,11 @@ namespace Editor
 			}
 
 			const std::wstring key = projectDll.wstring();
-			if (!matches && attempted != key)
+			if (!matches && (!gAttemptedGameDll || *gAttemptedGameDll != key))
 			{
-				attempted = key;
+				if (!gAttemptedGameDll)
+					gAttemptedGameDll = DBG_NEW std::wstring();
+				*gAttemptedGameDll = key;
 				if (auto* plugins = Core::GetAvailablePlugins())
 				{
 					for (auto it = plugins->Begin(); it != plugins->End(); ++it)
@@ -1010,7 +1232,10 @@ namespace Editor
 				ReloadPluginModuleFromFile("Game", projectDll.wstring().c_str());
 			}
 			else if (matches)
-				attempted.clear();
+			{
+				delete gAttemptedGameDll;
+				gAttemptedGameDll = nullptr;
+			}
 		}
 
 		ComponentRegistry::GetInstance()->FetchFromImportedDLLs();
@@ -1061,6 +1286,9 @@ namespace Editor
 			EditorShapes::GetInstance()->DeleteAll();
 			// ResourceManager::GetInstance()->DeleteAll();
 			DirectoryHelper::GetInstance()->SetProjectPath(path.c_str());
+			mRecentProjects.Record(path.c_str());
+			mProjectGateActive = false;
+			SaveEditorConfig();
 			CacheVisualStudioProject(path.c_str());
 			RefreshGameBehaviors();
 			// Reload can free the module that owned a previously queried service.
@@ -1084,17 +1312,17 @@ namespace Editor
 			if (coreService && assets)
 				coreService->LoadAllResourcesInAsset(assets, mRenderer);
 
-			if (!mResService || !assets)
-				return;
-
-			const size_t serviceCount = mResService->GetSize();
-			for (size_t i = 0; i < serviceCount; ++i)
+			if (mResService && assets)
 			{
-				Core::IEditorResourceService* service = mResService->At(i);
-				if (!service || service == coreService)
-					continue;
-				service->LoadDefaultResources(assets, mRenderer);
-				service->LoadAllResourcesInAsset(assets, mRenderer);
+				const size_t serviceCount = mResService->GetSize();
+				for (size_t i = 0; i < serviceCount; ++i)
+				{
+					Core::IEditorResourceService* service = mResService->At(i);
+					if (!service || service == coreService)
+						continue;
+					service->LoadDefaultResources(assets, mRenderer);
+					service->LoadAllResourcesInAsset(assets, mRenderer);
+				}
 			}
 		}
 		else
@@ -1160,10 +1388,21 @@ namespace Editor
 	/// @brief Persists editor preferences to the configuration file.
 	void EditorLayer::SaveEditorConfig()
 	{
+		if (!Common::FileIOHelper::IsSaveStackClear())
+			Common::FileIOHelper::ReleaseSaveBuffers();
+
 		ImGuiIO&	  io = ImGui::GetIO();
-		std::ofstream ofs(Editor::Path::EDITOR_CONFIG);
+		std::ofstream ofs(EditorFtConfig::FILE_PATH);
+		mRecentProjects.WritePack(ofs);
+		// One pack per flush: SaveBufferToFile writes the buffer in reverse, so two packs
+		// must not share a single buffer or section order and headers are wrong on disk.
+		Common::FileIOHelper::SaveBufferToFile(ofs);
+
 		Common::FileIOHelper::BeginDataPackSave(ofs, ConfigKey::GUI);
 		Common::FileIOHelper::SaveFloat(ofs, ConfigKey::FONT_SCALE, io.FontGlobalScale);
+		Common::FileIOHelper::SaveInt(ofs, ConfigKey::GAME_WINDOW_WIDTH, mGameWindowWidth);
+		Common::FileIOHelper::SaveInt(ofs, ConfigKey::GAME_WINDOW_HEIGHT, mGameWindowHeight);
+		Common::FileIOHelper::SaveBool(ofs, ConfigKey::SHOW_GAME_WINDOW, mShowGameWindow);
 		Common::FileIOHelper::EndDataPackSave(ofs, ConfigKey::GUI);
 		Common::FileIOHelper::SaveBufferToFile(ofs);
 	}
@@ -1172,7 +1411,7 @@ namespace Editor
 	void EditorLayer::LoadEditorConfig()
 	{
 		ImGuiIO&	  io = ImGui::GetIO();
-		std::ifstream ifs(Path::EDITOR_CONFIG);
+		std::ifstream ifs(EditorFtConfig::FILE_PATH);
 		if (!ifs.good())
 		{
 			SaveEditorConfig();
@@ -1180,8 +1419,52 @@ namespace Editor
 		}
 
 		const Common::FileIOHelper::BufferedLoadScope loadScope(ifs);
+		mRecentProjects.ReadPack(ifs);
 		Common::FileIOHelper::BeginDataPackLoad(ifs, ConfigKey::GUI);
-		Common::FileIOHelper::LoadFloat(ifs, io.FontGlobalScale);
+		Common::FileIOHelper::LoadFloat(ifs, ConfigKey::FONT_SCALE, io.FontGlobalScale);
+		Common::FileIOHelper::LoadInt(ifs, ConfigKey::GAME_WINDOW_WIDTH, mGameWindowWidth);
+		Common::FileIOHelper::LoadInt(ifs, ConfigKey::GAME_WINDOW_HEIGHT, mGameWindowHeight);
+		Common::FileIOHelper::LoadBool(ifs, ConfigKey::SHOW_GAME_WINDOW, mShowGameWindow);
+		mPendingGameWindowApply = true;
+
+		mRecentProjects.ImportLegacyStandalone();
+	}
+
+	/// @brief Applies game window size and visibility from editor preferences.
+	void EditorLayer::ApplyGameWindowSettings()
+	{
+		if (!mGameWindow || !mRenderer)
+			return;
+
+		if (mGameWindowWidth < 1)
+			mGameWindowWidth = 1;
+		if (mGameWindowHeight < 1)
+			mGameWindowHeight = 1;
+
+		auto* gameWin = static_cast<DX11::DX11Window*>(mGameWindow);
+		HWND  hwnd	  = gameWin->GetHandle();
+		if (!hwnd)
+			return;
+
+		ShowWindow(hwnd, mShowGameWindow ? SW_SHOW : SW_HIDE);
+
+		const DWORD style = static_cast<DWORD>(GetWindowLong(hwnd, GWL_STYLE));
+		RECT		rect{ 0, 0, mGameWindowWidth, mGameWindowHeight };
+		AdjustWindowRect(&rect, style, FALSE);
+		SetWindowPos(
+			hwnd,
+			nullptr,
+			0,
+			0,
+			rect.right - rect.left,
+			rect.bottom - rect.top,
+			SWP_NOMOVE | SWP_NOZORDER | SWP_FRAMECHANGED);
+
+		gameWin->SetWidth(static_cast<unsigned int>(mGameWindowWidth));
+		gameWin->SetHeight(static_cast<unsigned int>(mGameWindowHeight));
+		if (DX11::FTRectArea* area = static_cast<DX11::FTRectArea*>(gameWin->GetRenderArea()))
+			area->Set(0.f, 0.f, static_cast<float>(mGameWindowWidth), static_cast<float>(mGameWindowHeight), 0.f);
+		gameWin->ResizeWindow(mRenderer);
 	}
 
 	/// @brief Submits this object's graphics work for the current frame.
@@ -1197,8 +1480,16 @@ namespace Editor
 		ReleaseEditorPlugins();
 		Common::FileIOHelper::ReleaseAllBufferedLoads();
 		Common::FileIOHelper::ReleaseSaveBuffers();
-		ImGuiFileDialog::Instance()->ReleaseShutdownCaches();
-		ImGuiFileDialog::Instance()->Close();
+		if (ImGui::GetCurrentContext())
+			SaveEditorConfig();
+		delete gAttemptedGameDll;
+		gAttemptedGameDll = nullptr;
+		if (ImGuiFileDialog::HasInstance())
+		{
+			ImGuiFileDialog::Instance()->ReleaseShutdownCaches();
+			ImGuiFileDialog::Instance()->Close();
+			ImGuiFileDialog::DestroyInstance();
+		}
 		if (!ImGui::GetCurrentContext())
 			return;
 
@@ -1235,12 +1526,19 @@ namespace Editor
 		, mDraggedEditorElement(nullptr)
 		, mInfoType(InfoType::None)
 		, mFileMenuEvent(FileMenuEvents::None)
+		, mProjectGateActive(true)
+		, mPendingStartupFolderDialog(false)
 		, mPluginManagerOpen(false)
 		, mGameDllCommandPathsReady(false)
 		, mPluginStatus()
 		, mVisualStudioProject()
 		, mEditorPlugins(DBG_NEW Common::FTDS::DynamicArray<EditorPluginModule*>(8))
 		, mViewport(nullptr)
+		, mGameWindow(nullptr)
+		, mGameWindowWidth(1920)
+		, mGameWindowHeight(1080)
+		, mShowGameWindow(true)
+		, mPendingGameWindowApply(false)
 		, mErrorType(ErrorType::None)
 		, mSetChunkIsSavedFunc(nullptr)
 		, mGetProjPathFunc(nullptr)

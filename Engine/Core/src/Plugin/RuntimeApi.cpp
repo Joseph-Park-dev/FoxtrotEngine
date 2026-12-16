@@ -29,7 +29,20 @@ namespace
 		void*				Context;
 	};
 
-	std::vector<System> systems;
+	std::vector<System>* gSystems = nullptr;
+
+	std::vector<System>& Systems()
+	{
+		if (!gSystems)
+			gSystems = DBG_NEW std::vector<System>();
+		return *gSystems;
+	}
+
+	void ReleaseSystems() noexcept
+	{
+		delete gSystems;
+		gSystems = nullptr;
+	}
 	// DynamicArray::Clear destroys String slots; Array::Clear would leak heap-backed FTDS strings.
 	Common::FTDS::DynamicArray<Common::FTDS::String> dLLList;
 	uint64_t			  nextToken = 1;
@@ -50,7 +63,7 @@ namespace
 			return Foxtrot::Status::Busy;
 		try
 		{
-			systems.push_back({ nextToken, tick, context });
+			Systems().push_back({ nextToken, tick, context });
 			*token = nextToken++;
 			return Foxtrot::Status::Ok;
 		}
@@ -68,10 +81,12 @@ namespace
 	{
 		if (ticking)
 			return Foxtrot::Status::Busy;
-		auto it = std::find_if(systems.begin(), systems.end(), [token](const auto& s) { return s.Token == token; });
-		if (it == systems.end())
+		if (!gSystems)
 			return Foxtrot::Status::InvalidArgument;
-		systems.erase(it);
+		auto it = std::find_if(gSystems->begin(), gSystems->end(), [token](const auto& s) { return s.Token == token; });
+		if (it == gSystems->end())
+			return Foxtrot::Status::InvalidArgument;
+		gSystems->erase(it);
 		return Foxtrot::Status::Ok;
 	}
 
@@ -184,7 +199,7 @@ namespace
 		delete corePlugin;
 		corePlugin = nullptr;
 #endif // FOXTROT_EDITOR
-		systems.clear();
+		ReleaseSystems();
 		dLLList.ReleaseStorageForShutdown();
 		if (comInitialized)
 		{
@@ -211,7 +226,7 @@ namespace
 		}
 		Core::FTCore::Destroy();
 		Core::PluginManager::TearDownRegistry();
-		systems.clear();
+		ReleaseSystems();
 		dLLList.ReleaseStorageForShutdown();
 		initialized		= false;
 		stopped			= false;
@@ -322,8 +337,10 @@ FT_EXPORT Foxtrot::Status FT_CALL FtGetRuntimeModuleAPI(uint32_t abi, uint32_t b
 /// @note Main-thread-only; unregister callbacks before unloading their owning module.
 void Foxtrot::UpdateGameSystems(float dt) noexcept
 {
+	if (!gSystems)
+		return;
 	ticking = true;
-	for (const auto& system : systems)
+	for (const auto& system : *gSystems)
 		system.Tick(system.Context, dt);
 	ticking = false;
 }

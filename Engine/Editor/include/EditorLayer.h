@@ -24,6 +24,7 @@
 #include "EditorGizmo.h"
 #include "CommandHistory.h"
 #include "Plugin/IEditorResourceService.h"
+#include "EditorRecentProjects.h"
 
 namespace Renderer
 {
@@ -93,11 +94,12 @@ namespace Editor
 		/// @param gameCam Camera used to render the game scene.
 		/// @param editorCam Camera used for editor navigation.
 		void Update(
-			float deltaTime, 
-			Renderer::IWindow* editorWin, 
-			InputSystem::IInputDevice* input, 
+			float deltaTime,
+			Renderer::IWindow* editorWin,
+			Renderer::IWindow* gameWin,
+			InputSystem::IInputDevice* input,
 			Renderer::IRenderer* renderer,
-			Renderer::ICamera* gameCam, 
+			Renderer::ICamera* gameCam,
 			Editor::EditorCamera* editorCam);
 		/// @brief Submits this object's graphics work for the current frame.
 		void Render();
@@ -241,6 +243,9 @@ namespace Editor
 		InfoType	   mInfoType;
 		ErrorType	   mErrorType;
 		FileMenuEvents mFileMenuEvent;
+		bool		   mProjectGateActive;
+		bool		   mPendingStartupFolderDialog;
+		EditorRecentProjects mRecentProjects;
 		bool		   mPluginManagerOpen;
 		Common::FTDS::String mPluginStatus;
 		bool				 mGameDllCommandPathsReady;
@@ -253,6 +258,12 @@ namespace Editor
 		Common::FTDS::DynamicArray<EditorPluginModule*>* mEditorPlugins;
 
 		DX11::ViewportRenderer* mViewport;
+
+		Renderer::IWindow* mGameWindow;
+		int				   mGameWindowWidth;
+		int				   mGameWindowHeight;
+		bool			   mShowGameWindow;
+		bool			   mPendingGameWindowApply;
 
 		Core::IRenderer*										   mRenderer;
 		Common::FTDS::DynamicArray<Core::IEditorResourceService*>* mResService;
@@ -285,6 +296,12 @@ namespace Editor
 		// & calls the related functions.
 		/// @brief Builds the editor's top-level menu bar.
 		void DisplayMainMenuBar();
+		/// @brief Fills the editor viewport while the project gate is active.
+		void DisplayProjectGateBackdrop();
+		/// @brief Hard gate shown until a Foxtrot project directory is active.
+		void DisplayStartupProjectModal();
+		/// @brief Handles ImGuiFileDialog for file-menu project and chunk actions.
+		void ProcessFileMenuDialogs(const char* const* fileMenuLabels, size_t labelCount);
 
 		/// @brief Builds the editor's edit menu, including command-history actions.
 		/// Displays Edit menu for project-wise settings.
@@ -435,11 +452,16 @@ namespace Editor
 		void SaveEditorConfig();
 		/// @brief Restores editor preferences from the configuration file.
 		void LoadEditorConfig();
+		/// @brief Applies game window size and visibility from editor preferences.
+		void ApplyGameWindowSettings();
 	};
 
 	namespace ConfigKey
 	{
-		constexpr const char* GUI		 = "GUI Config";
-		constexpr const char* FONT_SCALE = "Font Scale";
+		constexpr const char* GUI			   = "GUI Config";
+		constexpr const char* FONT_SCALE	   = "Font Scale";
+		constexpr const char* GAME_WINDOW_WIDTH  = "Game Window Width";
+		constexpr const char* GAME_WINDOW_HEIGHT = "Game Window Height";
+		constexpr const char* SHOW_GAME_WINDOW   = "Show Game Window";
 	} // namespace ConfigKey
 } // namespace Editor

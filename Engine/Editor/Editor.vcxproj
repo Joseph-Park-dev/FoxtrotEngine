@@ -77,6 +77,7 @@
     <ClCompile Include="src\EditorGizmo.cpp" />
     <ClCompile Include="src\EditorElement.cpp" />
     <ClCompile Include="src\EditorLayer.cpp" />
+    <ClCompile Include="src\EditorRecentProjects.cpp" />
     <ClCompile Include="src\GenericDataResourceEditorUi.cpp" />
     <ClCompile Include="src\EditorPluginMenu.cpp" />
     <ClCompile Include="src\Manager\ResourceManager.cpp" />
@@ -102,6 +103,8 @@
     <ClInclude Include="include\EditorElement.h" />
     <ClInclude Include="include\EditorEventFunctions.h" />
     <ClInclude Include="include\EditorLayer.h" />
+    <ClInclude Include="include\EditorRecentProjects.h" />
+    <ClInclude Include="include\EditorFtConfig.h" />
     <ClInclude Include="include\EditorRenderer.h" />
     <ClInclude Include="include\EditorScene.h" />
     <ClInclude Include="include\EditorSceneManager.h" />

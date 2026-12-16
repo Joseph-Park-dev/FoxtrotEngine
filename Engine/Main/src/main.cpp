@@ -465,6 +465,11 @@ int main(int argc, char** argv)
 	// Exit-time CRT dump often AVs under a corrupted shutdown heap; break-alloc runs at allocation time instead.
 	if (0 < breakAllocId && !gLeakDumpArgExplicit)
 		gLeakDumpMode = LeakDumpMode::Off;
+	// Multi-DLL editor shutdown frequently trips first-chance AV inside ucrtbased during full heap walks.
+#ifdef FOXTROT_EDITOR
+	if (!gLeakDumpArgExplicit)
+		gLeakDumpMode = LeakDumpMode::Off;
+#endif
 #else
 	const long breakAllocId = 0;
 #endif

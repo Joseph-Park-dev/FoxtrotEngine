@@ -432,8 +432,7 @@ namespace DX11
 #ifndef FOXTROT_EDITOR
 		if (mWindows->GetSize() == 0)
 		{
-			DX11::FTRectArea* area = DBG_NEW DX11::FTRectArea(0.f, 0.f, 1280.f, 720.f);
-			CreateAppWindow("Foxtrot", 1280, 720, area);
+			CreateAppWindow("Foxtrot", 1280, 720, nullptr);
 			if (0 < mWindows->GetSize())
 			{
 				CreateRenderer(mWindows->At(0));

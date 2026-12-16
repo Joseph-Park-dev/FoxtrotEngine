@@ -357,16 +357,9 @@ namespace Common
 		FT_CORE_API static void ReleaseSaveBuffers();
 
 	private:
-		static std::list<Common::FTDS::String> mDataBuffer;
-
-		// Stores the number of items for each data pack.
-		// Pushed back with 0 when nested data pack save is begun
-		static std::list<int> mItemCounts;
-
-		// Points to the current data pack that is being saved.
-		static std::list<Common::FTDS::String> mCurrentDataPack;
-		static size_t						   mDataPackIdent;
-		static Common::FTDS::String			   mItemIdent;
+		// Save stacks live in FileIOHelper.cpp and are deleted by ReleaseSaveBuffers.
+		static size_t			  mDataPackIdent;
+		static Common::FTDS::String mItemIdent;
 
 		// static inline void SaveVector2(std::ofstream& ofs, const Common::FTDS::String& valName, const b2Vec2& vec2);
 	};

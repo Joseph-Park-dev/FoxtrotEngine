@@ -244,15 +244,19 @@ namespace Common
 					return;
 				}
 
-				TYPE* renewed = static_cast<TYPE*>(DBG_REALLOC(this->mData, sizeof(TYPE) * newCap));
-				if (!renewed)
+				// Grow with malloc/memcpy/free (not realloc): debug CRT leak dumps often blame
+				// the realloc site even after the old block is freed; failed realloc must not orphan mData.
+				TYPE* block = static_cast<TYPE*>(DBG_MALLOC(sizeof(TYPE) * newCap));
+				if (!block)
 					return;
 
-				this->mData	  = renewed;
+				const size_t preserveBytes = sizeof(TYPE) * prevCapacity;
+				memcpy_s(block, sizeof(TYPE) * newCap, this->mData, preserveBytes);
+				DBG_FREE(this->mData);
+				this->mData	  = block;
 				this->mCapacity = newCap;
 
-				if (prevCapacity < newCap)
-					memset(&this->mData[prevCapacity], 0, sizeof(TYPE) * (newCap - prevCapacity));
+				memset(&this->mData[prevCapacity], 0, sizeof(TYPE) * (newCap - prevCapacity));
 			}
 
 		private:

@@ -65,7 +65,10 @@ namespace Editor
 	void CommandHistory::ArrangeCommand()
 	{
 		if (mCurrent)
+		{
 			mPrevious->Push(mCurrent);
+			mCurrent = nullptr;
+		}
 		if (!mNext->IsEmpty())
 		{
 			for (auto iter = mNext->Begin(); iter != mNext->End(); ++iter)
@@ -210,11 +213,10 @@ namespace Editor
 
 		if (ImGui::InputText(label, strVal, Common::BufferSize::STRING_BUFFER_SIZE, ImGuiInputTextFlags_::ImGuiInputTextFlags_EnterReturnsTrue))
 		{
-			StrEditCommand* command = DBG_NEW StrEditCommand(ref);
+			ArrangeCommand();
+			mCurrent = DBG_NEW StrEditCommand(ref);
 			ref.Assign(strVal);
-			command->SetNextVal(ref);
-
-			command = nullptr;
+			static_cast<StrEditCommand*>(mCurrent)->SetNextVal(ref);
 		}
 		strVal[0] = '\0';
 	}
@@ -294,6 +296,7 @@ namespace Editor
 	{
 		if (ImGui::Checkbox(label, &ref))
 		{
+			ArrangeCommand();
 			mCurrent = DBG_NEW BoolEditCommand(ref);
 			static_cast<BoolEditCommand*>(mCurrent)->SetPrevVal(!ref);
 			static_cast<BoolEditCommand*>(mCurrent)->SetNextVal(ref);

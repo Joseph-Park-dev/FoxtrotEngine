@@ -12,7 +12,14 @@ namespace
 		void*	user{};
 	};
 
-	std::vector<Window*> windows;
+	std::vector<Window*>* gWindows = nullptr;
+
+	std::vector<Window*>& Windows()
+	{
+		if (!gWindows)
+			gWindows = DBG_NEW std::vector<Window*>();
+		return *gWindows;
+	}
 	float				 wheel		 = 0;
 	constexpr wchar_t	 ClassName[] = L"Foxtrot.Runtime.Window";
 
@@ -91,7 +98,7 @@ extern "C" HWND FtCreateNativeWindow(const char* title, unsigned int width, unsi
 	HWND handle = CreateWindowExW(0, ClassName, wide.c_str(), WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, rect.right - rect.left, rect.bottom - rect.top, nullptr, nullptr, wc.hInstance, state);
 	if (!handle)
 		return nullptr;
-	windows.push_back(state);
+	Windows().push_back(state);
 	ShowWindow(handle, SW_SHOW);
 	return handle;
 }
@@ -101,23 +108,27 @@ extern "C" HWND FtCreateNativeWindow(const char* title, unsigned int width, unsi
 /// @note Call on the thread that owns the native windows.
 extern "C" void FtDestroyNativeWindow(HWND handle) noexcept
 {
-	auto it = std::find_if(windows.begin(), windows.end(), [handle](const auto& w) { return w->handle == handle; });
-	if (it == windows.end())
+	if (!gWindows)
+		return;
+	auto it = std::find_if(gWindows->begin(), gWindows->end(), [handle](const auto& w) { return w->handle == handle; });
+	if (it == gWindows->end())
 		return;
 	(*it)->callback = nullptr;
 
 	RemovePropW(handle, L"Foxtrot.Runtime.State");
 	DestroyWindow(handle);
 	delete *it;
-	windows.erase(it);
+	gWindows->erase(it);
 }
 
 /// @brief Destroys all native windows retained by the runtime service.
 /// @note Call on the thread that owns the native windows.
 extern "C" void FtDestroyAllNativeWindows() noexcept
 {
-	while (!windows.empty())
-		FtDestroyNativeWindow(windows.back()->handle);
+	while (gWindows && !gWindows->empty())
+		FtDestroyNativeWindow(gWindows->back()->handle);
+	delete gWindows;
+	gWindows = nullptr;
 	UnregisterClassW(ClassName, GetModuleHandleW(L"Core.dll"));
 }
 
@@ -133,7 +144,9 @@ extern "C" void FtBeginInputFrame() noexcept { wheel = 0; }
 /// @note Call on the thread that owns the native windows.
 extern "C" void FtDetachWindowCallback(HWND handle) noexcept
 {
-	for (auto& window : windows)
+	if (!gWindows)
+		return;
+	for (auto& window : *gWindows)
 		if (window->handle == handle)
 		{
 			window->callback = nullptr;

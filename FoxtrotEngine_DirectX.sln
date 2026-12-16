@@ -22,8 +22,6 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "DX11Renderer", "Engine\DX11
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Editor", "Engine\Editor\Editor.vcxproj", "{30273513-C587-4640-9315-8D7CADE6534A}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Game", "Engine\Game\Game.vcxproj", "{B053813A-9EBD-4DD8-BE75-5C28DC74BB72}"
-EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Main", "Engine\Main\Main.vcxproj", "{2B1591E1-1534-4A6C-9F8A-23DAF561104F}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Physics2D", "Engine\Physics2D\Physics2D.vcxproj", "{B1AE5AAD-3B5A-4022-AA80-9A6E465933FA}"
@@ -32,7 +30,7 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "UI", "Engine\UI\UI.vcxproj"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Sound", "Engine\Sound\Sound.vcxproj", "{7E2A4C91-5B18-4F6D-9A03-C8D14E6F2B70}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "FTKong", "..\-GooCat Studio- Kill Module\-GooCat Studio- Kill Module.vcxproj", "{E90B984C-0E12-4E5B-A96E-26C2B3F1804D}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "KillModule", "..\-GooCat Studio- Kill Module\-GooCat Studio- Kill Module.vcxproj", "{E90B984C-0E12-4E5B-A96E-26C2B3F1804D}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -156,18 +154,6 @@ Global
 		{30273513-C587-4640-9315-8D7CADE6534A}.Foxtrot_Editor_Debug|x86.Build.0 = Foxtrot_Editor_Debug|Win32
 		{30273513-C587-4640-9315-8D7CADE6534A}.Release|x64.ActiveCfg = Release|x64
 		{30273513-C587-4640-9315-8D7CADE6534A}.Release|x86.ActiveCfg = Release|Win32
-		{B053813A-9EBD-4DD8-BE75-5C28DC74BB72}.Debug|x64.ActiveCfg = Debug|x64
-		{B053813A-9EBD-4DD8-BE75-5C28DC74BB72}.Debug|x64.Build.0 = Debug|x64
-		{B053813A-9EBD-4DD8-BE75-5C28DC74BB72}.Debug|x86.ActiveCfg = Debug|Win32
-		{B053813A-9EBD-4DD8-BE75-5C28DC74BB72}.Debug|x86.Build.0 = Debug|Win32
-		{B053813A-9EBD-4DD8-BE75-5C28DC74BB72}.Foxtrot_Editor_Debug|x64.ActiveCfg = Foxtrot_Editor_Debug|x64
-		{B053813A-9EBD-4DD8-BE75-5C28DC74BB72}.Foxtrot_Editor_Debug|x64.Build.0 = Foxtrot_Editor_Debug|x64
-		{B053813A-9EBD-4DD8-BE75-5C28DC74BB72}.Foxtrot_Editor_Debug|x86.ActiveCfg = Foxtrot_Editor_Debug|Win32
-		{B053813A-9EBD-4DD8-BE75-5C28DC74BB72}.Foxtrot_Editor_Debug|x86.Build.0 = Foxtrot_Editor_Debug|Win32
-		{B053813A-9EBD-4DD8-BE75-5C28DC74BB72}.Release|x64.ActiveCfg = Release|x64
-		{B053813A-9EBD-4DD8-BE75-5C28DC74BB72}.Release|x64.Build.0 = Release|x64
-		{B053813A-9EBD-4DD8-BE75-5C28DC74BB72}.Release|x86.ActiveCfg = Release|Win32
-		{B053813A-9EBD-4DD8-BE75-5C28DC74BB72}.Release|x86.Build.0 = Release|Win32
 		{2B1591E1-1534-4A6C-9F8A-23DAF561104F}.Debug|x64.ActiveCfg = Debug|x64
 		{2B1591E1-1534-4A6C-9F8A-23DAF561104F}.Debug|x64.Build.0 = Debug|x64
 		{2B1591E1-1534-4A6C-9F8A-23DAF561104F}.Debug|x86.ActiveCfg = Debug|Win32

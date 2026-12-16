@@ -128,6 +128,21 @@ namespace Editor
 } // namespace Editor
 #endif
 
+namespace
+{
+	/// @brief Disables interactive resizing on the game preview window.
+	void DisableGameWindowResize(HWND hwnd)
+	{
+		if (!hwnd)
+			return;
+
+		DWORD style = static_cast<DWORD>(GetWindowLong(hwnd, GWL_STYLE));
+		style &= ~(WS_THICKFRAME | WS_MAXIMIZEBOX);
+		SetWindowLong(hwnd, GWL_STYLE, static_cast<LONG>(style));
+		SetWindowPos(hwnd, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
+	}
+} // namespace
+
 namespace Editor
 {
 	class DX11Editor :
@@ -262,17 +277,17 @@ namespace Editor
 		// DX11::CREATE_RENDERER		 createRendererFunc	   = Core::GetFunc<DX11::CREATE_RENDERER>(Common::DLLPath::DX11_EDITOR, DX11::PluginKey::CREATE_RENDERER);
 		// DX11::CREATE_INPUTDEVICE	 createInputDeviceFunc = Core::GetFunc<DX11::CREATE_INPUTDEVICE>(Common::DLLPath::DX11_EDITOR, DX11::PluginKey::CREATE_INPUTDEVICE);
 
-		DX11::FTRectArea* rndArea = DBG_NEW DX11::FTRectArea(0.f, 0.f, 1280.f, 720.f, 0.f);
-
 		wndprocParams = DBG_NEW DX11::WNDPROC_Params{ mEditorWin, mInputDevice, mRenderer, &mIsResizingWindow };
-		mEditorWin	  = static_cast<DX11::DX11Window*>(graphicsFac->CreateAppWindow("Foxtrot Editor", 3840, 2160, rndArea, WinProc, wndprocParams));
+		mEditorWin	  = static_cast<DX11::DX11Window*>(graphicsFac->CreateAppWindow("Foxtrot Editor", 3840, 2160, nullptr, WinProc, wndprocParams));
+		if (DX11::FTRectArea* editorArea = static_cast<DX11::FTRectArea*>(mEditorWin->GetRenderArea()))
+			editorArea->Set(0.f, 0.f, 1280.f, 720.f, 0.f);
 		mRenderer	  = reinterpret_cast<DX11::DX11Renderer*>(graphicsFac->CreateRenderer(mEditorWin));
 
 		mViewport = createVPRendererFunc();
 		mViewport->InitializeTexture(mRenderer, 1280.f, 720.f);
 
-		rndArea	 = DBG_NEW DX11::FTRectArea(0.f, 0.f, 1920.f, 1080.f, 0.f);
-		mGameWin = static_cast<DX11::DX11Window*>(graphicsFac->CreateAppWindow("Game", 1920, 1080, rndArea, GameWinProc, nullptr));
+		mGameWin = static_cast<DX11::DX11Window*>(graphicsFac->CreateAppWindow("Game", 1920, 1080, nullptr, GameWinProc, nullptr));
+		DisableGameWindowResize(mGameWin->GetHandle());
 
 		if (!mGameWin->CreateSwapChain(mRenderer))
 		{
@@ -437,7 +452,7 @@ namespace Editor
 			mViewport->EndRender(mRenderer);
 		}
 
-		if (mGameWin && mRenderer && mGameCamera)
+		if (mGameWin && mRenderer && mGameCamera && IsWindowVisible(mGameWin->GetHandle()))
 		{
 			mGameWin->BeginRender(mRenderer);
 			if (mGameCamera->Data() && 0 < mGameWin->GetWidth() && 0 < mGameWin->GetHeight())
@@ -541,7 +556,7 @@ namespace Editor
 
 		Core::ICamera* gameCam = reinterpret_cast<Core::ICamera*>(mGameCamera);
 		mEditorCamera->Update(gameCam);
-		EditorLayer::GetInstance()->Update(deltaTime, mEditorWin, mInputDevice, mRenderer, gameCam, mEditorCamera);
+		EditorLayer::GetInstance()->Update(deltaTime, mEditorWin, mGameWin, mInputDevice, mRenderer, gameCam, mEditorCamera);
 	}
 
 	/// @brief Initializes the editor plugin's windows, cameras, and services.
@@ -613,9 +628,11 @@ namespace Editor
 		mViewport = nullptr;
 		delete wndprocParams;
 		wndprocParams = nullptr;
+		delete mInputDevice;
+		mInputDevice = nullptr;
 		delete mEditorDataFileName;
 		mEditorDataFileName = nullptr;
-		// Windows, device, game camera and input are borrowed from D3D11's factory.
+		// Windows and the game camera are owned by the graphics plugin.
 	}
 
 	/// @brief Initializes the ImGui state and platform/rendering backend bindings.

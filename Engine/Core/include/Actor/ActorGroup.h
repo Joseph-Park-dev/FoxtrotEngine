@@ -42,7 +42,10 @@ namespace Common
 		/// @return Borrowed access to the actor group str.
 		static const char* GetActorGroupStr(ActorGroup group)
 		{
-			return ActorGroupString[(size_t)group];
+			const size_t index = static_cast<size_t>(group);
+			if (index >= kActorGroupCount)
+				return nullptr;
+			return kActorGroupNames[index];
 		}
 
 		/// @brief Returns the actor group str used by this actor group util.
@@ -50,7 +53,10 @@ namespace Common
 		/// @return Borrowed access to the actor group str.
 		static const char* GetActorGroupStr(size_t index)
 		{
-			return ActorGroupString.at(index + 1);
+			const size_t nameIndex = index + 1;
+			if (nameIndex >= kActorGroupCount)
+				return nullptr;
+			return kActorGroupNames[nameIndex];
 		}
 
 		// Index does not guarantee to be ranged within the active elements.
@@ -68,17 +74,15 @@ namespace Common
 		/// @return Current actor group.
 		static ActorGroup GetActorGroup(Common::FTDS::String str)
 		{
-			auto it = std::find(ActorGroupString.begin(), ActorGroupString.end(), str);
-			if (it != ActorGroupString.end())
+			for (size_t index = 0; index < kActorGroupCount; ++index)
 			{
-				auto index = it - ActorGroupString.begin();
-				return (ActorGroup)index;
+				if (kActorGroupNames[index] == str)
+					return static_cast<ActorGroup>(index);
 			}
-			else
-				return ActorGroup::DEFAULT;
+			return ActorGroup::DEFAULT;
 		}
 
-		static inline std::vector<const char*> ActorGroupString = {
+		static constexpr const char* kActorGroupNames[] = {
 			"NOT_ASSIGNED",
 			"DEFAULT",
 			"PLAYER",
@@ -87,6 +91,7 @@ namespace Common
 			"UI",
 			"END"
 		};
+		static constexpr size_t kActorGroupCount = sizeof(kActorGroupNames) / sizeof(kActorGroupNames[0]);
 	};
 
 	namespace ChunkKey

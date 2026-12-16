@@ -183,7 +183,11 @@ namespace Common
 					selfOffset = static_cast<size_t>(val - this->mData);
 
 				if (needed != this->mCapacity)
+				{
 					this->ReAllocateMem(needed);
+					if (!this->mData || this->mCapacity < needed)
+						return;
+				}
 
 				if (fromSelf)
 				{
@@ -523,7 +527,8 @@ namespace Common
 			for (size_t i = 0; i < newCap; ++i)
 				new (newArr + i) Common::FTDS::String();
 
-			for (size_t i = 0; i < mCapacity; ++i)
+			const size_t copySlots = mCapacity < newCap ? mCapacity : newCap;
+			for (size_t i = 0; i < copySlots; ++i)
 				if (mData && !mData[i].IsEmpty())
 					newArr[i].Assign(mData[i]);
 

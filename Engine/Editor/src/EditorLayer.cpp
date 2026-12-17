@@ -57,9 +57,19 @@
 #include "FTDS/Static/HashMap.h"
 #include "Plugin/IEditorResourceService.h"
 #include "Actor/IActor.h"
+#include "Foxtrot/Core/CoreApi.h"
+#include "Manager/EditorConsole.h"
 
 namespace
 {
+	void FT_CALL EditorLogSink(const char* message, FtLogChannel channel, void*)
+	{
+		if (!message || !message[0] || channel != FtLogChannel_Debug)
+			return;
+		if (!Core::FTCore::GetInstance()->GetIsUpdating())
+			return;
+		Editor::EditorConsole::GetInstance()->AppendDebugLine(message);
+	}
 	void RemapEditorActorTagsOnRemove(int removedIndex)
 	{
 		Editor::EditorScene* scene = Editor::EditorSceneManager::GetInstance()->GetEditorScene();
@@ -196,6 +206,8 @@ namespace Editor
 		std::string commandLineProject;
 		if (TryParseCommandLineProjectPath(commandLineProject) && ProjectExists(commandLineProject))
 			OpenProject(commandLineProject);
+
+		FtSetLogSink(&EditorLogSink, nullptr);
 	}
 
 	/// @brief Fills the editor viewport while the project gate is active.
@@ -412,6 +424,7 @@ namespace Editor
 	void EditorLayer::Update(float deltaTime, Core::IWindow* editorWin, Core::IWindow* gameWin, Core::IInputDevice* input, Core::IRenderer* renderer, Core::ICamera* gameCam, Editor::EditorCamera* editorCam)
 	{
 		PollGameDllCommand();
+		PollGameBuildLog();
 
 		mGameWindow = gameWin;
 		if (mPendingGameWindowApply && mGameWindow)
@@ -468,6 +481,7 @@ namespace Editor
 
 		DisplayViewport(editorWin, input, renderer, editorCam);
 		DisplayFrameRate();
+		DisplayConsole();
 		ImGui::EndFrame();
 		mGizmo.BlockWindowMove();
 	}
@@ -517,6 +531,13 @@ namespace Editor
 		ImGui::End();
 	}
 
+	/// @brief Draws the editor Console window (build output and debug logs while playing).
+	void EditorLayer::DisplayConsole()
+	{
+		const bool showDebug = FTCore::GetInstance()->GetIsUpdating();
+		Editor::EditorConsole::GetInstance()->Display(showDebug);
+	}
+
 	/// @brief Repositions or sizes the current ImGui control to fit the available content region.
 	/// @param opened Whether the editor window remains open.
 	void EditorLayer::AdjustGUI(bool* opened)
@@ -534,9 +555,18 @@ namespace Editor
 			CommandHistory::GetInstance()->UpdateIntValue("Height", mGameWindowHeight, 1, 4320, INTMOD_SPEED);
 			CommandHistory::GetInstance()->UpdateBoolValue("Show Game Window", mShowGameWindow);
 
+			ImGui::Separator();
+			ImGui::Text("Scene Viewport");
+			if (ImGui::ColorEdit4(
+					"Background",
+					mViewportClearColor,
+					ImGuiColorEditFlags_Float | ImGuiColorEditFlags_AlphaBar))
+				ApplyViewportBackgroundSettings();
+
 			if (ImGui::Button("Apply"))
 			{
 				ApplyGameWindowSettings();
+				ApplyViewportBackgroundSettings();
 				SaveEditorConfig();
 			}
 		}
@@ -1403,6 +1433,10 @@ namespace Editor
 		Common::FileIOHelper::SaveInt(ofs, ConfigKey::GAME_WINDOW_WIDTH, mGameWindowWidth);
 		Common::FileIOHelper::SaveInt(ofs, ConfigKey::GAME_WINDOW_HEIGHT, mGameWindowHeight);
 		Common::FileIOHelper::SaveBool(ofs, ConfigKey::SHOW_GAME_WINDOW, mShowGameWindow);
+		Common::FileIOHelper::SaveFloat(ofs, ConfigKey::VIEWPORT_CLEAR_COLOR_R, mViewportClearColor[0]);
+		Common::FileIOHelper::SaveFloat(ofs, ConfigKey::VIEWPORT_CLEAR_COLOR_G, mViewportClearColor[1]);
+		Common::FileIOHelper::SaveFloat(ofs, ConfigKey::VIEWPORT_CLEAR_COLOR_B, mViewportClearColor[2]);
+		Common::FileIOHelper::SaveFloat(ofs, ConfigKey::VIEWPORT_CLEAR_COLOR_A, mViewportClearColor[3]);
 		Common::FileIOHelper::EndDataPackSave(ofs, ConfigKey::GUI);
 		Common::FileIOHelper::SaveBufferToFile(ofs);
 	}
@@ -1425,9 +1459,27 @@ namespace Editor
 		Common::FileIOHelper::LoadInt(ifs, ConfigKey::GAME_WINDOW_WIDTH, mGameWindowWidth);
 		Common::FileIOHelper::LoadInt(ifs, ConfigKey::GAME_WINDOW_HEIGHT, mGameWindowHeight);
 		Common::FileIOHelper::LoadBool(ifs, ConfigKey::SHOW_GAME_WINDOW, mShowGameWindow);
+		Common::FileIOHelper::LoadFloat(ifs, ConfigKey::VIEWPORT_CLEAR_COLOR_R, mViewportClearColor[0]);
+		Common::FileIOHelper::LoadFloat(ifs, ConfigKey::VIEWPORT_CLEAR_COLOR_G, mViewportClearColor[1]);
+		Common::FileIOHelper::LoadFloat(ifs, ConfigKey::VIEWPORT_CLEAR_COLOR_B, mViewportClearColor[2]);
+		Common::FileIOHelper::LoadFloat(ifs, ConfigKey::VIEWPORT_CLEAR_COLOR_A, mViewportClearColor[3]);
 		mPendingGameWindowApply = true;
+		ApplyViewportBackgroundSettings();
 
 		mRecentProjects.ImportLegacyStandalone();
+	}
+
+	void EditorLayer::SetViewportRenderer(DX11::ViewportRenderer* viewport)
+	{
+		mViewport = viewport;
+		ApplyViewportBackgroundSettings();
+	}
+
+	void EditorLayer::ApplyViewportBackgroundSettings()
+	{
+		if (!mViewport)
+			return;
+		mViewport->SetClearColor(mViewportClearColor);
 	}
 
 	/// @brief Applies game window size and visibility from editor preferences.
@@ -1477,6 +1529,7 @@ namespace Editor
 	/// @brief Releases runtime services and resources during engine shutdown.
 	void EditorLayer::ShutDown()
 	{
+		FtSetLogSink(nullptr, nullptr);
 		ReleaseEditorPlugins();
 		Common::FileIOHelper::ReleaseAllBufferedLoads();
 		Common::FileIOHelper::ReleaseSaveBuffers();
@@ -1484,6 +1537,9 @@ namespace Editor
 			SaveEditorConfig();
 		delete gAttemptedGameDll;
 		gAttemptedGameDll = nullptr;
+
+		EditorConsole::GetInstance()->Destroy();
+
 		if (ImGuiFileDialog::HasInstance())
 		{
 			ImGuiFileDialog::Instance()->ReleaseShutdownCaches();
@@ -1539,6 +1595,7 @@ namespace Editor
 		, mGameWindowHeight(1080)
 		, mShowGameWindow(true)
 		, mPendingGameWindowApply(false)
+		, mViewportClearColor{ 0.2f, 0.2f, 0.2f, 0.2f }
 		, mErrorType(ErrorType::None)
 		, mSetChunkIsSavedFunc(nullptr)
 		, mGetProjPathFunc(nullptr)

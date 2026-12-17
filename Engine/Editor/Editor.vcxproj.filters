@@ -34,6 +34,9 @@
     <ClCompile Include="src\Actor\EditorTransform.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="src\Manager\EditorConsole.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="src\Manager\EditorShapes.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -127,6 +130,9 @@
     <ClInclude Include="include\Component\IEditorComponent.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="include\Log.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="include\EditorCamera.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -158,6 +164,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\Manager\EditorEventManager.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\Manager\EditorConsole.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\Manager\EditorShapes.h">

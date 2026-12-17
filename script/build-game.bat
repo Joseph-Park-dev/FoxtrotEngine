@@ -35,6 +35,7 @@ popd
 set "REQ_DIR=%TEMP%\FoxtrotEngine"
 set "REQ=%REQ_DIR%\game-dll.req"
 set "ACK=%REQ_DIR%\game-dll.ack"
+set "BUILDLOG=%REQ_DIR%\game-build.log"
 
 set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
 if not exist "%VSWHERE%" (
@@ -74,6 +75,8 @@ if errorlevel 1 (
 )
 
 :BuildGame
+if exist "%BUILDLOG%" del /q "%BUILDLOG%" >nul 2>&1
+echo Game project build started.>>"%BUILDLOG%"
 rem A .vcxproj path is built directly. A project name is a target in the engine solution.
 rem Names such as "-GooCat Studio- Kill Module" are files, not solution targets.
 rem Link beside the editor, then copy Game.dll into PluginDir.
@@ -89,17 +92,17 @@ set "BUILD_ERROR=0"
 if defined PROJECTFILE (
     if not "%PLUGINDIR%"=="" (
         echo Building "%PROJECTFILE%" ^(%CONFIG%^|%PLATFORM%^) into "%PLUGINDIR%"...
-        "%MSBUILD%" "%PROJECTFILE%" /m /nologo /v:minimal /p:Configuration=%CONFIG% /p:Platform=%PLATFORM% /p:BuildProjectReferences=false /p:HotReloadId=%RANDOM%%RANDOM% "/p:GamePluginDir=%PLUGINDIR%\\"
+        "%MSBUILD%" "%PROJECTFILE%" /m /nologo /v:minimal /p:Configuration=%CONFIG% /p:Platform=%PLATFORM% /p:BuildProjectReferences=false /p:HotReloadId=%RANDOM%%RANDOM% "/p:GamePluginDir=%PLUGINDIR%\\" >>"%BUILDLOG%" 2>&1
     ) else (
         echo Building "%PROJECTFILE%" ^(%CONFIG%^|%PLATFORM%^)...
-        "%MSBUILD%" "%PROJECTFILE%" /m /nologo /v:minimal /p:Configuration=%CONFIG% /p:Platform=%PLATFORM% /p:BuildProjectReferences=false /p:HotReloadId=%RANDOM%%RANDOM%
+        "%MSBUILD%" "%PROJECTFILE%" /m /nologo /v:minimal /p:Configuration=%CONFIG% /p:Platform=%PLATFORM% /p:BuildProjectReferences=false /p:HotReloadId=%RANDOM%%RANDOM% >>"%BUILDLOG%" 2>&1
     )
 ) else if not "%PLUGINDIR%"=="" (
     echo Building %PROJECT% ^(%CONFIG%^|%PLATFORM%^) into "%PLUGINDIR%"...
-    "%MSBUILD%" "%ROOT%\FoxtrotEngine_DirectX.sln" /t:"%PROJECT%" /m /nologo /v:minimal /p:Configuration=%CONFIG% /p:Platform=%PLATFORM% /p:BuildProjectReferences=false /p:HotReloadId=%RANDOM%%RANDOM% "/p:GamePluginDir=%PLUGINDIR%\\"
+    "%MSBUILD%" "%ROOT%\FoxtrotEngine_DirectX.sln" /t:"%PROJECT%" /m /nologo /v:minimal /p:Configuration=%CONFIG% /p:Platform=%PLATFORM% /p:BuildProjectReferences=false /p:HotReloadId=%RANDOM%%RANDOM% "/p:GamePluginDir=%PLUGINDIR%\\" >>"%BUILDLOG%" 2>&1
 ) else (
     echo Building %PROJECT% ^(%CONFIG%^|%PLATFORM%^)...
-    "%MSBUILD%" "%ROOT%\FoxtrotEngine_DirectX.sln" /t:"%PROJECT%" /m /nologo /v:minimal /p:Configuration=%CONFIG% /p:Platform=%PLATFORM% /p:BuildProjectReferences=false /p:HotReloadId=%RANDOM%%RANDOM%
+    "%MSBUILD%" "%ROOT%\FoxtrotEngine_DirectX.sln" /t:"%PROJECT%" /m /nologo /v:minimal /p:Configuration=%CONFIG% /p:Platform=%PLATFORM% /p:BuildProjectReferences=false /p:HotReloadId=%RANDOM%%RANDOM% >>"%BUILDLOG%" 2>&1
 )
 if errorlevel 1 (
     set "BUILD_ERROR=1"

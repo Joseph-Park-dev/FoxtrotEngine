@@ -73,6 +73,14 @@ namespace Editor
 		Open
 	};
 
+	enum class SceneTransportRequest
+	{
+		None,
+		Play,
+		Pause,
+		Stop,
+	};
+
 	class Command;
 	class EditorCamera;
 	struct EditorPluginModule;
@@ -237,6 +245,8 @@ namespace Editor
 		// Viewport related
 		bool		mIsResizingViewport;
 		bool		mCursorOnViewport;
+		bool		mInPlaySession;
+		SceneTransportRequest mPendingSceneTransport;
 		EditorGizmo mGizmo;
 
 		// UI event types
@@ -346,6 +356,16 @@ namespace Editor
 		/// @brief Clears the open scene and loads the current .chunk again.
 		/// @return True when a chunk path was loaded.
 		bool ReloadCurrentChunk();
+		/// @brief Starts play mode using a temporary copy of the saved chunk.
+		void StartScenePlay();
+		/// @brief Ends play mode and reloads the saved chunk.
+		void StopScenePlay();
+		/// @brief Toggles simulation while remaining in play mode.
+		void ToggleScenePause();
+		/// @brief Draws centered Play / Pause / Stop controls at the top of the Scene window.
+		void DisplaySceneTransportToolbar();
+		/// @brief Runs play / pause / stop after ImGui has closed the Scene window for the frame.
+		void ProcessPendingSceneTransport();
 		/// @brief Unloads plugin DLLs imported by the editor.
 		void ReleaseEditorPlugins();
 		/// @brief Appends plugin DLL paths found directly in the project directory.

@@ -126,6 +126,79 @@ namespace Editor
 	{
 		constexpr const char* kFileMenuLabels[] = { "New Project", "Open Project", "Save", "Save As", "Open" };
 		constexpr size_t	  kFileMenuLabelCount = sizeof(kFileMenuLabels) / sizeof(kFileMenuLabels[0]);
+		constexpr float kSceneTransportButtonSize = 28.f;
+
+		enum class SceneTransportGlyph
+		{
+			Play,
+			Pause,
+			Stop,
+		};
+
+		void DrawSceneTransportGlyph(ImDrawList* draw, const ImRect& bb, SceneTransportGlyph glyph)
+		{
+			const ImU32 col = ImGui::GetColorU32(ImGuiCol_Text);
+			const float pad = 7.f;
+			const float h	= bb.Max.y - bb.Min.y;
+			const float w	= bb.Max.x - bb.Min.x;
+
+			switch (glyph)
+			{
+			case SceneTransportGlyph::Play:
+			{
+				const ImVec2 top(bb.Min.x + pad, bb.Min.y + pad);
+				const ImVec2 bottom(bb.Min.x + pad, bb.Max.y - pad);
+				const ImVec2 tip(bb.Max.x - pad, bb.Min.y + h * 0.5f);
+				draw->AddTriangleFilled(top, bottom, tip, col);
+				break;
+			}
+			case SceneTransportGlyph::Pause:
+			{
+				const float barW = (w - pad * 3.f) * 0.5f;
+				draw->AddRectFilled(
+					ImVec2(bb.Min.x + pad, bb.Min.y + pad),
+					ImVec2(bb.Min.x + pad + barW, bb.Max.y - pad),
+					col);
+				draw->AddRectFilled(
+					ImVec2(bb.Max.x - pad - barW, bb.Min.y + pad),
+					ImVec2(bb.Max.x - pad, bb.Max.y - pad),
+					col);
+				break;
+			}
+			case SceneTransportGlyph::Stop:
+				draw->AddRectFilled(
+					ImVec2(bb.Min.x + pad, bb.Min.y + pad),
+					ImVec2(bb.Max.x - pad, bb.Max.y - pad),
+					col);
+				break;
+			}
+		}
+
+		void CenterCursorForWidth(float totalWidth)
+		{
+			const float avail = ImGui::GetContentRegionAvail().x;
+			const float off	= (avail - totalWidth) * 0.5f;
+			if (off > 0.f)
+				ImGui::SetCursorPosX(ImGui::GetCursorPosX() + off);
+		}
+
+		bool SceneTransportIconButton(const char* id, SceneTransportGlyph glyph, bool enabled)
+		{
+			const ImVec2 size(kSceneTransportButtonSize, kSceneTransportButtonSize);
+			if (!enabled)
+				ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * 0.5f);
+
+			const bool pressed = ImGui::Button(id, size);
+			const ImRect bb(ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
+			DrawSceneTransportGlyph(ImGui::GetWindowDrawList(), bb, glyph);
+
+			if (!enabled)
+			{
+				ImGui::PopStyleVar();
+				return false;
+			}
+			return pressed;
+		}
 
 		std::string WideToUtf8(LPCWSTR wide)
 		{
@@ -482,6 +555,7 @@ namespace Editor
 		DisplayViewport(editorWin, input, renderer, editorCam);
 		DisplayFrameRate();
 		DisplayConsole();
+		ProcessPendingSceneTransport();
 		ImGui::EndFrame();
 		mGizmo.BlockWindowMove();
 	}
@@ -498,6 +572,7 @@ namespace Editor
 			ImGui::End();
 			return;
 		}
+		DisplaySceneTransportToolbar();
 		const ImVec2 content = ImGui::GetContentRegionAvail();
 		if (content.x > 0 && content.y > 0)
 		{
@@ -649,59 +724,6 @@ namespace Editor
 				reinterpret_cast<EditorScene*>(EditorSceneManager::GetInstance()->GetCurrentScene())
 					->AddEditorElement();
 
-			if (ImGui::Button("Play"))
-			{
-				if (CHUNK_IS_SAVED)
-				{
-					if (!mGetChunkPathFunc()->IsEmpty())
-					{
-						// Clear up the scene to load the current chunk file.
-						mFocusedEditorElement = nullptr;
-						Editor::ChunkLoader::GetInstance()->SaveChunk(mGetChunkPathFunc()->C_Str());
-						// UIManager::GetInstance()->Reset();
-						// CollisionManager::GetInstance()->Reset();
-						DX11::DebugShapes::GetInstance()->DeleteAll();
-						EditorShapes::GetInstance()->DeleteAll();
-						EditorSceneManager::GetInstance()->GetCurrentScene()->DeleteAll();
-
-						// Copy the chunk file.
-						Common::FTDS::String copiedPath = {};
-						Editor::ChunkLoader::GetInstance()->CopyChunk(copiedPath, mGetChunkPathFunc()->C_Str());
-
-						// Load the copied chunk file.
-						Editor::ChunkLoader::GetInstance()->LoadChunk(copiedPath.C_Str());
-
-						// Start updating the game.
-						FTCore::GetInstance()->SetIsUpdating(true);
-					}
-					else
-						printf("Saved file path doesn't exist but trying to access it");
-				}
-				else
-					printf("Chunk file must be saved before playing");
-			}
-			if (ImGui::Button("Stop"))
-			{
-				if (CHUNK_IS_SAVED)
-				{
-					if (!mGetChunkPathFunc()->IsEmpty())
-					{
-						// Delete the created copy.
-						Editor::ChunkLoader::GetInstance()->DeleteCopiedChunk();
-
-						// Clear up the scene to load the current chunk file.
-						mFocusedEditorElement = nullptr;
-						FTCore::GetInstance()->SetIsUpdating(false);
-						DX11::DebugShapes::GetInstance()->DeleteAll();
-						EditorShapes::GetInstance()->DeleteAll();
-						// CollisionManager::GetInstance()->Reset();
-						EditorSceneManager::GetInstance()->GetCurrentScene()->DeleteAll();
-
-						// Reload current scene again.
-						Editor::ChunkLoader::GetInstance()->LoadChunk(mGetChunkPathFunc()->C_Str());
-					}
-				}
-			}
 			if (ImGui::Button("Wireframe"))
 			{
 				// if (mRenderer)
@@ -1387,10 +1409,11 @@ namespace Editor
 			return false;
 
 		mFocusedEditorElement = nullptr;
-		if (FTCore::GetInstance()->GetIsUpdating())
+		if (mInPlaySession)
 		{
 			Editor::ChunkLoader::GetInstance()->DeleteCopiedChunk();
 			FTCore::GetInstance()->SetIsUpdating(false);
+			mInPlaySession = false;
 		}
 		DX11::DebugShapes::GetInstance()->DeleteAll();
 		EditorShapes::GetInstance()->DeleteAll();
@@ -1401,6 +1424,123 @@ namespace Editor
 			mSetChunkIsSavedFunc(true);
 		printf("Reloaded chunk %s\n", mGetChunkPathFunc()->C_Str());
 		return true;
+	}
+
+	void EditorLayer::StartScenePlay()
+	{
+		if (mInPlaySession)
+			return;
+		if (!CHUNK_IS_SAVED)
+		{
+			printf("Chunk file must be saved before playing");
+			return;
+		}
+		if (!mGetChunkPathFunc || mGetChunkPathFunc()->IsEmpty())
+		{
+			printf("Saved file path doesn't exist but trying to access it");
+			return;
+		}
+
+		EditorScene* scene = EditorSceneManager::GetInstance()->GetEditorScene();
+		if (!scene)
+			return;
+
+		mFocusedEditorElement = nullptr;
+		Editor::ChunkLoader::GetInstance()->SaveChunk(mGetChunkPathFunc()->C_Str());
+		DX11::DebugShapes::GetInstance()->DeleteAll();
+		EditorShapes::GetInstance()->DeleteAll();
+		scene->DeleteAll();
+
+		Common::FTDS::String copiedPath = {};
+		Editor::ChunkLoader::GetInstance()->CopyChunk(copiedPath, mGetChunkPathFunc()->C_Str());
+		Editor::ChunkLoader::GetInstance()->LoadChunk(copiedPath.C_Str());
+
+		mInPlaySession = true;
+		FTCore::GetInstance()->SetIsUpdating(true);
+	}
+
+	void EditorLayer::StopScenePlay()
+	{
+		if (!mInPlaySession)
+			return;
+		if (!CHUNK_IS_SAVED)
+			return;
+		if (!mGetChunkPathFunc || mGetChunkPathFunc()->IsEmpty())
+			return;
+
+		Editor::ChunkLoader::GetInstance()->DeleteCopiedChunk();
+
+		EditorScene* scene = EditorSceneManager::GetInstance()->GetEditorScene();
+		if (!scene)
+			return;
+
+		mFocusedEditorElement = nullptr;
+		FTCore::GetInstance()->SetIsUpdating(false);
+		DX11::DebugShapes::GetInstance()->DeleteAll();
+		EditorShapes::GetInstance()->DeleteAll();
+		scene->DeleteAll();
+
+		Editor::ChunkLoader::GetInstance()->LoadChunk(mGetChunkPathFunc()->C_Str());
+		mInPlaySession = false;
+	}
+
+	void EditorLayer::ToggleScenePause()
+	{
+		if (!mInPlaySession)
+			return;
+
+		FTCore::GetInstance()->SetIsUpdating(!FTCore::GetInstance()->GetIsUpdating());
+	}
+
+	void EditorLayer::DisplaySceneTransportToolbar()
+	{
+		const bool inPlay		= mInPlaySession;
+		const bool playEnabled	= !inPlay;
+		const bool pauseEnabled = inPlay;
+		const bool stopEnabled	= inPlay;
+
+		const ImGuiStyle& style	  = ImGui::GetStyle();
+		const float		  spacing = style.ItemSpacing.x;
+		const float		  rowWidth =
+			kSceneTransportButtonSize * 3.f + spacing * 2.f;
+
+		CenterCursorForWidth(rowWidth);
+
+		if (SceneTransportIconButton("##ScenePlay", SceneTransportGlyph::Play, playEnabled) && playEnabled)
+			mPendingSceneTransport = SceneTransportRequest::Play;
+		if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+			ImGui::SetTooltip("Play");
+
+		ImGui::SameLine();
+		if (SceneTransportIconButton("##ScenePause", SceneTransportGlyph::Pause, pauseEnabled) && pauseEnabled)
+			mPendingSceneTransport = SceneTransportRequest::Pause;
+		if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+			ImGui::SetTooltip("Pause");
+
+		ImGui::SameLine();
+		if (SceneTransportIconButton("##SceneStop", SceneTransportGlyph::Stop, stopEnabled) && stopEnabled)
+			mPendingSceneTransport = SceneTransportRequest::Stop;
+		if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+			ImGui::SetTooltip("Stop");
+	}
+
+	void EditorLayer::ProcessPendingSceneTransport()
+	{
+		switch (mPendingSceneTransport)
+		{
+		case SceneTransportRequest::None:
+			return;
+		case SceneTransportRequest::Play:
+			StartScenePlay();
+			break;
+		case SceneTransportRequest::Pause:
+			ToggleScenePause();
+			break;
+		case SceneTransportRequest::Stop:
+			StopScenePlay();
+			break;
+		}
+		mPendingSceneTransport = SceneTransportRequest::None;
 	}
 
 	/// @brief Opens the selected file or project for subsequent editing.
@@ -1578,6 +1718,8 @@ namespace Editor
 		, mRefreshKeyPressed(false)
 		, mIsResizingViewport(false)
 		, mCursorOnViewport(false)
+		, mInPlaySession(false)
+		, mPendingSceneTransport(SceneTransportRequest::None)
 		, mFocusedEditorElement(nullptr)
 		, mDraggedEditorElement(nullptr)
 		, mInfoType(InfoType::None)

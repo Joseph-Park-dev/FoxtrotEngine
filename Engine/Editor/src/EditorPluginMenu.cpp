@@ -1,4 +1,5 @@
 #include "EditorLayer.h"
+#include "Manager/EditorConsole.h"
 
 #include <cstdio>
 #include <cstring>
@@ -152,11 +153,13 @@ namespace
 	/// @brief Starts script/build-game.bat without waiting, so the editor can answer its unload and reload requests.
 	/// @param projectName .vcxproj path, or a project name in the engine solution. The script defaults to Game when this is empty.
 	/// @param pluginDir Directory that receives the built Game.dll. The project file's GamePluginDir is used when this is empty.
+	static HANDLE gGameBuildProcess = nullptr;
+
 	/// @return True when a new build process was started. False when one is already running or the script could not be started.
 	bool LaunchBuildGameBat(bool& alreadyRunning, const char* projectName, const char* pluginDir)
 	{
-		alreadyRunning			   = false;
-		static HANDLE buildProcess = nullptr;
+		alreadyRunning = false;
+		HANDLE& buildProcess = gGameBuildProcess;
 		if (buildProcess)
 		{
 			if (WaitForSingleObject(buildProcess, 0) == WAIT_TIMEOUT)
@@ -176,16 +179,12 @@ namespace
 		std::error_code		  error;
 		std::filesystem::path directory = std::filesystem::path(exePath).parent_path();
 		std::filesystem::path bat;
-		std::filesystem::path consoleBat;
 		for (int depth = 0; depth < 8 && !directory.empty(); ++depth)
 		{
 			const std::filesystem::path candidate = directory / L"script" / L"build-game.bat";
 			if (std::filesystem::is_regular_file(candidate, error) && !error)
 			{
 				bat = candidate;
-				const std::filesystem::path consoleCandidate = directory / L"script" / L"build-game-console.bat";
-				if (std::filesystem::is_regular_file(consoleCandidate, error) && !error)
-					consoleBat = consoleCandidate;
 				break;
 			}
 			const std::filesystem::path parent = directory.parent_path();
@@ -196,16 +195,16 @@ namespace
 		if (bat.empty())
 			return false;
 
-		const std::filesystem::path& launchBat = consoleBat.empty() ? bat : consoleBat;
+		const std::filesystem::path& launchBat = bat;
 
 		wchar_t comspec[32768]{};
 		const DWORD comspecLen = GetEnvironmentVariableW(L"COMSPEC", comspec, 32768);
 		if (comspecLen == 0 || comspecLen >= 32768)
 			return false;
 
-		// cmd /k keeps the console open after MSBuild fails so errors stay visible (/c closed the window).
+		// MSBuild output is written to %%TEMP%%\FoxtrotEngine\game-build.log for the editor Console window.
 		// ""path\batch.cmd" args..." quoting is required when project paths contain spaces.
-		std::wstring args = L"/k \"";
+		std::wstring args = L"/c \"";
 		args += L"\"";
 		args += launchBat.wstring();
 		args += L"\" Foxtrot_Editor_Debug x64";
@@ -231,12 +230,24 @@ namespace
 		STARTUPINFOW startup{};
 		startup.cb = sizeof(startup);
 		PROCESS_INFORMATION process{};
-		if (!CreateProcessW(comspec, cmdLine.data(), nullptr, nullptr, FALSE, CREATE_NEW_CONSOLE, nullptr, nullptr, &startup, &process))
+		if (!CreateProcessW(comspec, cmdLine.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &startup, &process))
 			return false;
 
 		CloseHandle(process.hThread);
 		buildProcess = process.hProcess;
+		Editor::EditorConsole::GetInstance()->BeginBuildCapture();
 		return true;
+	}
+
+	void PollGameBuildProcess()
+	{
+		if (!gGameBuildProcess)
+			return;
+		if (WaitForSingleObject(gGameBuildProcess, 0) == WAIT_TIMEOUT)
+			return;
+		CloseHandle(gGameBuildProcess);
+		gGameBuildProcess = nullptr;
+		Editor::EditorConsole::GetInstance()->SetBuildInProgress(false);
 	}
 } // namespace
 
@@ -274,6 +285,19 @@ namespace Editor
 			FreeLibrary(module->Handle);
 			module->Handle = nullptr;
 		}
+	}
+
+	void EditorLayer::PollGameBuildLog()
+	{
+		if (!EnsureGameDllCommandPaths())
+			return;
+
+		wchar_t buildLogPath[MAX_PATH]{};
+		if (swprintf_s(buildLogPath, MAX_PATH, L"%sgame-build.log", mGameDllCommandDir) < 0)
+			return;
+
+		Editor::EditorConsole::GetInstance()->IngestBuildLogFile(buildLogPath);
+		PollGameBuildProcess();
 	}
 
 	void EditorLayer::RefreshGamePlugin()

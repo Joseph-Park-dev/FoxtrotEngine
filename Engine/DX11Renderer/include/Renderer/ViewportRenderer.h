@@ -48,6 +48,11 @@ namespace DX11
 		/// @brief Clears transient state before the next processing cycle.
 		DX11_API void Reset();
 
+		/// @brief Sets the RGBA color used when clearing the viewport render target.
+		DX11_API void SetClearColor(float r, float g, float b, float a);
+		/// @brief Sets the RGBA color used when clearing the viewport render target.
+		DX11_API void SetClearColor(const float rgba[4]);
+
 	public:
 		/// @brief Returns the viewport rtv used by this viewport renderer.
 		/// @return Borrowed access to the viewport rtv.
@@ -69,6 +74,7 @@ namespace DX11
 		Microsoft::WRL::ComPtr<ID3D11RenderTargetView>	 mRTV;
 		Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> mSRV;
 		Microsoft::WRL::ComPtr<ID3D11DepthStencilView>	 mDSV;
+		float											 mClearColor[4];
 
 	private:
 		/// @brief Creates a render-target view used to bind a texture for rendering.

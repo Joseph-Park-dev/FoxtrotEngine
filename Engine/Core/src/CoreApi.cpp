@@ -5,16 +5,52 @@
 #include <cstdlib>
 #include <cstring>
 
+namespace
+{
+	FtLogSinkFn gLogSink		 = nullptr;
+	void*		gLogSinkContext = nullptr;
+
+	void DispatchSink(const char* text, FtLogChannel channel) noexcept
+	{
+		if (gLogSink && text)
+			gLogSink(text, channel, gLogSinkContext);
+	}
+
+	void WriteStderrLine(const char* text) noexcept
+	{
+		if (!text)
+			return;
+		std::fprintf(stderr, "%s\n", text);
+		OutputDebugStringA(text);
+		OutputDebugStringA("\n");
+	}
+} // namespace
+
 /// @brief Writes a diagnostic message through the core module's logging service.
 /// @param text Null-terminated text to display, log, or convert.
 extern "C" void FT_CALL FtLog(const char* text) noexcept
 {
-	if (!text)
-		return;
-	std::fprintf(stderr, "%s\n", text);
-	OutputDebugStringA(text);
-	OutputDebugStringA("\n");
+	WriteStderrLine(text);
+	DispatchSink(text, FtLogChannel_General);
 }
+
+/// @brief Writes a gameplay debug line (editor Console while playing).
+/// @param text Null-terminated text to display, log, or convert.
+extern "C" void FT_CALL FtDebugLog(const char* text) noexcept
+{
+	WriteStderrLine(text);
+	DispatchSink(text, FtLogChannel_Debug);
+}
+
+/// @brief Registers a callback that receives FtLog / FtDebugLog lines before stderr output.
+/// @param sink Callback, or nullptr to clear.
+/// @param context Opaque pointer passed to sink on each line.
+extern "C" void FT_CALL FtSetLogSink(FtLogSinkFn sink, void* context) noexcept
+{
+	gLogSink		 = sink;
+	gLogSinkContext = context;
+}
+
 /// @brief Samples the high-resolution monotonic clock in seconds.
 /// @return Monotonic time in seconds.
 extern "C" double FT_CALL FtSeconds() noexcept

@@ -83,9 +83,9 @@ namespace Editor
 		/// @brief Initializes the services and state required before this object's runtime lifecycle begins.
 		/// @param renderer Renderer providing the graphics device and current render state.
 		void Initialize(Renderer::IRenderer* renderer);
-        /// @brief Updates the viewport renderer used by subsequent operations.
-        /// @param viewport Replacement viewport renderer.
-        void SetViewportRenderer(DX11::ViewportRenderer* viewport) { mViewport = viewport; }
+		/// @brief Updates the viewport renderer used by subsequent operations.
+		/// @param viewport Replacement viewport renderer.
+		void SetViewportRenderer(DX11::ViewportRenderer* viewport);
 		/// @brief Advances frame-dependent state using the current time step.
 		/// @param deltaTime Elapsed frame time in seconds.
 		/// @param editorWin Editor window receiving the UI or rendering output.
@@ -264,6 +264,7 @@ namespace Editor
 		int				   mGameWindowHeight;
 		bool			   mShowGameWindow;
 		bool			   mPendingGameWindowApply;
+		float			   mViewportClearColor[4];
 
 		Core::IRenderer*										   mRenderer;
 		Common::FTDS::DynamicArray<Core::IEditorResourceService*>* mResService;
@@ -318,6 +319,10 @@ namespace Editor
 		bool ResolveProjectGameDllPath(Common::FTDS::String& path) const;
 
 		void RefreshGamePlugin();
+		/// @brief Ingests MSBuild output from the last game refresh into the Console window.
+		void PollGameBuildLog();
+		/// @brief Draws the editor Console window (build output and debug logs while playing).
+		void DisplayConsole();
 		/// @brief Opens the plugin manager and lists available and loaded plugin DLLs.
 		void DisplayPluginManagerMenu();
 		/// @brief Loads every plugin DLL in the project directory, reloading ones already imported.
@@ -454,6 +459,8 @@ namespace Editor
 		void LoadEditorConfig();
 		/// @brief Applies game window size and visibility from editor preferences.
 		void ApplyGameWindowSettings();
+		/// @brief Pushes the editor viewport background clear color to the viewport renderer.
+		void ApplyViewportBackgroundSettings();
 	};
 
 	namespace ConfigKey
@@ -462,6 +469,10 @@ namespace Editor
 		constexpr const char* FONT_SCALE	   = "Font Scale";
 		constexpr const char* GAME_WINDOW_WIDTH  = "Game Window Width";
 		constexpr const char* GAME_WINDOW_HEIGHT = "Game Window Height";
-		constexpr const char* SHOW_GAME_WINDOW   = "Show Game Window";
+		constexpr const char* SHOW_GAME_WINDOW		 = "Show Game Window";
+		constexpr const char* VIEWPORT_CLEAR_COLOR_R = "Viewport Clear Color R";
+		constexpr const char* VIEWPORT_CLEAR_COLOR_G = "Viewport Clear Color G";
+		constexpr const char* VIEWPORT_CLEAR_COLOR_B = "Viewport Clear Color B";
+		constexpr const char* VIEWPORT_CLEAR_COLOR_A = "Viewport Clear Color A";
 	} // namespace ConfigKey
 } // namespace Editor

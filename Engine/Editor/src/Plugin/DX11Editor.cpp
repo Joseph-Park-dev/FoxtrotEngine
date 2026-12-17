@@ -101,6 +101,61 @@ BOOL CALLBACK MonitorEnumProc(HMONITOR hMonitor, HDC hdcMonitor, LPRECT lprcMoni
 	return TRUE; // continue enumeration
 }
 
+namespace
+{
+	/// @brief Moves the editor HWND onto the target monitor and maximizes within the work area.
+	void MaximizeEditorOnMonitor(HWND hwnd, HMONITOR monitor)
+	{
+		if (!hwnd || !monitor)
+			return;
+
+		MONITORINFO mi{};
+		mi.cbSize = sizeof(mi);
+		if (!GetMonitorInfo(monitor, &mi))
+			return;
+
+		SetWindowPos(
+			hwnd,
+			nullptr,
+			mi.rcWork.left,
+			mi.rcWork.top,
+			0,
+			0,
+			SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+		ShowWindow(hwnd, SW_MAXIMIZE);
+	}
+
+	/// @brief Aligns DX11 backbuffer and ImGui display size with the native client area.
+	void SyncEditorWindowClientSize(DX11::DX11Window* window, DX11::DX11Renderer* renderer)
+	{
+		if (!window || !renderer)
+			return;
+
+		HWND hwnd = window->GetHandle();
+		RECT client{};
+		if (!GetClientRect(hwnd, &client))
+			return;
+
+		const unsigned int width  = static_cast<unsigned int>(client.right - client.left);
+		const unsigned int height = static_cast<unsigned int>(client.bottom - client.top);
+		if (width == 0 || height == 0)
+			return;
+
+		if (width != window->GetWidth() || height != window->GetHeight())
+		{
+			window->SetWidth(width);
+			window->SetHeight(height);
+			window->ResizeWindow(renderer);
+		}
+
+		if (ImGuiContext* ctx = ImGui::GetCurrentContext())
+		{
+			ImGuiIO& io = ImGui::GetIO();
+			io.DisplaySize = ImVec2(static_cast<float>(width), static_cast<float>(height));
+		}
+	}
+} // namespace
+
 #ifdef FOXTROT_EDITOR
 namespace Editor
 {
@@ -278,7 +333,7 @@ namespace Editor
 		// DX11::CREATE_INPUTDEVICE	 createInputDeviceFunc = Core::GetFunc<DX11::CREATE_INPUTDEVICE>(Common::DLLPath::DX11_EDITOR, DX11::PluginKey::CREATE_INPUTDEVICE);
 
 		wndprocParams = DBG_NEW DX11::WNDPROC_Params{ mEditorWin, mInputDevice, mRenderer, &mIsResizingWindow };
-		mEditorWin	  = static_cast<DX11::DX11Window*>(graphicsFac->CreateAppWindow("Foxtrot Editor", 3840, 2160, nullptr, WinProc, wndprocParams));
+		mEditorWin	  = static_cast<DX11::DX11Window*>(graphicsFac->CreateAppWindow("Foxtrot Editor", 1280, 720, nullptr, WinProc, wndprocParams));
 		if (DX11::FTRectArea* editorArea = static_cast<DX11::FTRectArea*>(mEditorWin->GetRenderArea()))
 			editorArea->Set(0.f, 0.f, 1280.f, 720.f, 0.f);
 		mRenderer	  = reinterpret_cast<DX11::DX11Renderer*>(graphicsFac->CreateRenderer(mEditorWin));
@@ -348,20 +403,8 @@ namespace Editor
 		HMONITOR secondaryMon = MonitorFromPoint(POINT{ 0, 0 }, MONITOR_DEFAULTTOPRIMARY);
 		EnumDisplayMonitors(NULL, NULL, MonitorEnumProc, (LPARAM)&secondaryMon);
 
-		MONITORINFO hMonitorInfo;
-		hMonitorInfo.cbSize = sizeof(hMonitorInfo);
-		GetMonitorInfo(secondaryMon, &hMonitorInfo);
-
-		RECT r = hMonitorInfo.rcMonitor;
-
-		SetWindowPos(
-			mEditorWin->GetHandle(),
-			NULL,
-			r.left,
-			r.top,
-			mEditorWin->GetWidth(),
-			mEditorWin->GetHeight(),
-			SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+		MaximizeEditorOnMonitor(mEditorWin->GetHandle(), secondaryMon);
+		SyncEditorWindowClientSize(mEditorWin, mRenderer);
 
 		Core::FTCore::GetInstance()->SetIsUpdating(false);
 	}

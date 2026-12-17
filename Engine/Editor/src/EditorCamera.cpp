@@ -23,6 +23,7 @@
 #include "FileSystem/FileIOHelper.h"
 
 #include "EditorLayer.h"
+#include "Foxtrot/Runtime/PlatformApi.h"
 #include "EditorSceneManager.h"
 #include "EditorScene.h"
 #include "Actor/ActorData.h"
@@ -34,6 +35,8 @@ namespace Editor
 	using namespace Math;
 
 	constexpr float LOOKAT_MODSPEED = 0.01f;
+	constexpr float MOUSE_WHEEL_NOTCH_DELTA = 120.f;
+	constexpr float MIN_EDITOR_ZOOM = 0.1f;
 
 	/// @brief Converts a screen-space position into world coordinates using the camera transforms.
 	/// @param screenPos Position in screen coordinates.
@@ -314,10 +317,17 @@ namespace Editor
 	/// @param inputDevice Device exposing the current frame's input state.
 	void EditorCamera::ProcessInput(IInputDevice* inputDevice)
 	{
-		if (0 < inputDevice->GetMouseWheelDelta())
-			ZoomFactor() += mZoomValModSpeed;
-		else if (inputDevice->GetMouseWheelDelta() < 0)
-			ZoomFactor() -= mZoomValModSpeed;
+		(void)inputDevice;
+		if (!EditorLayer::GetInstance()->CursorOnViewport())
+			return;
+
+		const float wheel = FtMouseWheelDelta();
+		if (wheel == 0.f)
+			return;
+
+		ZoomFactor() += mZoomValModSpeed * (wheel / MOUSE_WHEEL_NOTCH_DELTA);
+		if (ZoomFactor() < MIN_EDITOR_ZOOM)
+			ZoomFactor() = MIN_EDITOR_ZOOM;
 	}
 
 	/// @brief Advances frame-dependent state using the current time step.

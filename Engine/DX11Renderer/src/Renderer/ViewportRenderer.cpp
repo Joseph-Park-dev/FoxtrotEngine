@@ -47,10 +47,9 @@ namespace DX11
             mRenderTexture->GetDesc(&desc);
             renderer->SetViewport(0, 0, static_cast<float>(desc.Width), static_cast<float>(desc.Height));
         }
-		float clearColor[] = { 0.2f, 0.2f, 0.2f, 0.2f };
 		if (mRTV)
 			renderer->GetContext()
-				->ClearRenderTargetView(mRTV.Get(), clearColor);
+				->ClearRenderTargetView(mRTV.Get(), mClearColor);
 		if (mDSV)
 			renderer->GetContext()->ClearDepthStencilView(mDSV.Get(), D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
 
@@ -87,6 +86,22 @@ namespace DX11
 		mRTV.Reset();
 		mSRV.Reset();
 		mDSV.Reset();
+	}
+
+	void ViewportRenderer::SetClearColor(float r, float g, float b, float a)
+	{
+		mClearColor[0] = r;
+		mClearColor[1] = g;
+		mClearColor[2] = b;
+		mClearColor[3] = a;
+	}
+
+	void ViewportRenderer::SetClearColor(const float rgba[4])
+	{
+		mClearColor[0] = rgba[0];
+		mClearColor[1] = rgba[1];
+		mClearColor[2] = rgba[2];
+		mClearColor[3] = rgba[3];
 	}
 
 	/// @brief Creates a render-target view used to bind a texture for rendering.
@@ -145,6 +160,7 @@ namespace DX11
 		: mRenderTexture(nullptr)
 		, mRTV(nullptr)
 		, mSRV(nullptr)
+		, mClearColor{ 0.2f, 0.2f, 0.2f, 0.2f }
 	{
 	}
 

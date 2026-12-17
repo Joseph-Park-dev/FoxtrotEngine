@@ -63,6 +63,7 @@
     <ClCompile Include="src\Manager\EditorEventManager.cpp" />
     <ClCompile Include="src\EditorEventFunctions.cpp" />
     <ClCompile Include="src\Actor\EditorTransform.cpp" />
+    <ClCompile Include="src\Manager\EditorConsole.cpp" />
     <ClCompile Include="src\Manager\EditorShapes.cpp" />
     <ClCompile Include="src\EditorRenderer.cpp" />
     <ClCompile Include="src\ActorCommand.cpp" />
@@ -98,6 +99,7 @@
     <ClInclude Include="include\Component\Graphics\EditorSpriteRenderer.h" />
     <ClInclude Include="include\Component\Graphics\EditorTileMapRenderer.h" />
     <ClInclude Include="include\Component\IEditorComponent.h" />
+    <ClInclude Include="include\Log.h" />
     <ClInclude Include="include\EditorCamera.h" />
     <ClInclude Include="include\EditorGizmo.h" />
     <ClInclude Include="include\EditorElement.h" />
@@ -110,6 +112,7 @@
     <ClInclude Include="include\EditorSceneManager.h" />
     <ClInclude Include="include\EditorUtils.h" />
     <ClInclude Include="include\framework.h" />
+    <ClInclude Include="include\Manager\EditorConsole.h" />
     <ClInclude Include="include\Manager\EditorEventManager.h" />
     <ClInclude Include="include\Manager\EditorShapes.h" />
     <ClInclude Include="include\Manager\ResourceManager.h" />

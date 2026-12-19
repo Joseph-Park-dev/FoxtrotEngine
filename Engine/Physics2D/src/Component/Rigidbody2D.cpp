@@ -192,7 +192,7 @@ namespace Physics2D
 		Common::FileIOHelper::SaveFloat(ofs, ChunkKey::Rigidbody2D::ANGULAR_DAMPING, mBodyDefCache.angularDamping);
 		Common::FileIOHelper::SaveFloat(ofs, ChunkKey::Rigidbody2D::ANGULAR_VELOCITY, mBodyDefCache.angularVelocity);
 		Common::FileIOHelper::SaveBool(ofs, ChunkKey::Rigidbody2D::ENABLE_SLEEP, mBodyDefCache.enableSleep);
-		Common::FileIOHelper::SaveBool(ofs, ChunkKey::Rigidbody2D::FIXED_ROTATION, mBodyDefCache.motionLocks.angularZ);
+		Common::FileIOHelper::SaveBool(ofs, ChunkKey::Rigidbody2D::FIXED_ROTATION, mBodyDefCache.fixedRotation);
 		Common::FileIOHelper::SaveFloat(ofs, ChunkKey::Rigidbody2D::GRAVITY_SCALE, mBodyDefCache.gravityScale);
 		Common::FileIOHelper::SaveBool(ofs, ChunkKey::Rigidbody2D::IS_AWAKE, mBodyDefCache.isAwake);
 		Common::FileIOHelper::SaveBool(ofs, ChunkKey::Rigidbody2D::IS_BULLET, mBodyDefCache.isBullet);
@@ -242,7 +242,7 @@ namespace Physics2D
 		Common::FileIOHelper::LoadBool(ifs, ChunkKey::Rigidbody2D::IS_BULLET, bodyDef.isBullet);
 		Common::FileIOHelper::LoadBool(ifs, ChunkKey::Rigidbody2D::IS_AWAKE, bodyDef.isAwake);
 		Common::FileIOHelper::LoadFloat(ifs, ChunkKey::Rigidbody2D::GRAVITY_SCALE, bodyDef.gravityScale);
-		Common::FileIOHelper::LoadBool(ifs, ChunkKey::Rigidbody2D::FIXED_ROTATION, bodyDef.motionLocks.angularZ);
+		Common::FileIOHelper::LoadBool(ifs, ChunkKey::Rigidbody2D::FIXED_ROTATION, bodyDef.fixedRotation);
 		Common::FileIOHelper::LoadBool(ifs, ChunkKey::Rigidbody2D::ENABLE_SLEEP, bodyDef.enableSleep);
 		Common::FileIOHelper::LoadFloat(ifs, ChunkKey::Rigidbody2D::ANGULAR_VELOCITY, bodyDef.angularVelocity);
 		Common::FileIOHelper::LoadFloat(ifs, ChunkKey::Rigidbody2D::ANGULAR_DAMPING, bodyDef.angularDamping);
@@ -337,7 +337,7 @@ void Rigidbody2D::PrepareForSimulation()
 		history->UpdateFloatValue(ChunkKey::Rigidbody2D::ANGULAR_DAMPING, mBodyDefCache.angularDamping, Editor::FLOATMOD_SPEED);
 		history->UpdateFloatValue(ChunkKey::Rigidbody2D::ANGULAR_VELOCITY, mBodyDefCache.angularVelocity, Editor::FLOATMOD_SPEED);
 		history->UpdateBoolValue(ChunkKey::Rigidbody2D::ENABLE_SLEEP, mBodyDefCache.enableSleep);
-		history->UpdateBoolValue(ChunkKey::Rigidbody2D::FIXED_ROTATION, mBodyDefCache.motionLocks.angularZ);
+		history->UpdateBoolValue(ChunkKey::Rigidbody2D::FIXED_ROTATION, mBodyDefCache.fixedRotation);
 		history->UpdateFloatValue(ChunkKey::Rigidbody2D::GRAVITY_SCALE, mBodyDefCache.gravityScale, Editor::FLOATMOD_SPEED);
 		history->UpdateBoolValue(ChunkKey::Rigidbody2D::IS_AWAKE, mBodyDefCache.isAwake);
 		history->UpdateBoolValue(ChunkKey::Rigidbody2D::IS_BULLET, mBodyDefCache.isBullet);

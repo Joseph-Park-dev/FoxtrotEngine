@@ -19,6 +19,27 @@
 #include "FTDS/Dynamic/DynamicArray.h"
 #include "Actor/IActor.h"
 
+#include <Windows.h>
+
+namespace
+{
+	/// @brief Returns the editor scene when Editor.dll is loaded.
+	Core::Scene* EditorPlayScene()
+	{
+		using GetEditorSceneFn = Core::Scene* (*)();
+		static GetEditorSceneFn getScene = nullptr;
+		static bool				resolved = false;
+		if (!resolved)
+		{
+			resolved	   = true;
+			HMODULE editor = GetModuleHandleA("Editor.dll");
+			if (editor)
+				getScene = reinterpret_cast<GetEditorSceneFn>(GetProcAddress(editor, "GetEditorScene"));
+		}
+		return getScene ? getScene() : nullptr;
+	}
+}
+
 namespace Core
 {
 	/// @brief Initializes scene selection and chunk-list state.
@@ -102,10 +123,25 @@ namespace Core
 		if (!name)
 			return nullptr;
 
-		Scene* scene = SceneManager::GetInstance()->GetCurrentScene();
-		if (!scene)
+		Scene* active = GetActiveScene();
+		if (active)
+		{
+			if (Common::IActor* found = active->FindActor(name, filter))
+				return found;
+		}
+
+		Scene* runtime = SceneManager::GetInstance()->GetCurrentScene();
+		if (!runtime || runtime == active)
 			return nullptr;
-		return scene->FindActor(name, filter);
+		return runtime->FindActor(name, filter);
+	}
+
+	/// @brief Returns the scene gameplay should query.
+	Scene* GetActiveScene()
+	{
+		if (Scene* editorScene = EditorPlayScene())
+			return editorScene;
+		return SceneManager::GetInstance() ? SceneManager::GetInstance()->GetCurrentScene() : nullptr;
 	}
 } // namespace Core
 

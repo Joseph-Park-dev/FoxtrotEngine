@@ -25,5 +25,8 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)src\Platform\Win32Window.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)src\Component\Data\ComponentData.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)src\Behavior\FTBehavior.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\Behavior\BTNode.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\Behavior\BehaviorTree.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\Behavior\BehaviorTreeComponent.cpp" />
   </ItemGroup>
 </Project>

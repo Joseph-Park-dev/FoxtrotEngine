@@ -495,6 +495,9 @@ namespace Common
 				continue;
 			const char*			 rawName = component->GetName();
 			Common::FTDS::String name	 = rawName ? rawName : "";
+			// Runtime-only. The tree is rebuilt by the owning game script and has no chunk keys.
+			if (name.Equal("BehaviorTree"))
+				continue;
 			Common::FileIOHelper::BeginDataPackSave(ofs, name);
 			component->SaveProperties(ofs);
 			Common::FileIOHelper::EndDataPackSave(ofs, name);
@@ -573,6 +576,7 @@ namespace Common
 			if (!createComponent)
 			{
 				Common::Debug::LogError(__LINE__, __FILE__, compPack.second.C_Str());
+				Common::FileIOHelper::DiscardOpenBufferedPack(ifs);
 				continue;
 			}
 

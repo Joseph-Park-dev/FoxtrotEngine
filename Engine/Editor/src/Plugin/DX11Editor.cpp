@@ -552,6 +552,32 @@ namespace Editor
 					(*component)->Render(renderer, camera);
 			}
 		}
+
+		// Runtime Instantiate() adds bullets to SceneManager's scene, not the editor scene.
+		if (editorPass || !Core::SceneManager::GetInstance())
+			return;
+
+		Core::Scene* runtime = Core::SceneManager::GetInstance()->GetCurrentScene();
+		if (!runtime || runtime == scene || !runtime->Actors())
+			return;
+
+		Common::FTDS::DynamicArray<Common::IActor*>* spawned = runtime->Actors();
+		for (auto actor = spawned->Begin(); actor != spawned->End(); ++actor)
+		{
+			if (!(*actor) || !Core::IsActorActive(*actor))
+				continue;
+
+			Common::FTDS::DynamicArray<Common::IComponent*>* components = (*actor)->GetComponents();
+			if (!components)
+				continue;
+
+			for (auto component = components->Begin(); component != components->End(); ++component)
+			{
+				if (!(*component) || Core::IsComponentRenderingSuspended(*component))
+					continue;
+				(*component)->Render(renderer, camera);
+			}
+		}
 	}
 
 	/// @brief Advances frame-dependent state using the current time step.

@@ -1,6 +1,6 @@
 ---
 name: commit-cpp-pairs
-description: Commit and push C++ files in header/source pairs, creating exactly one commit per pair, using mandatory operation prefixes, then merge the working branch into develop with a dedicated merge commit and push develop.
+description: Commit C++ header/source pairs separately in the FoxtrotEngine and Kill Module Git repositories, then integrate and push each repository's develop branch.
 ---
 
 # Commit, Merge, and Push C++ File Pairs
@@ -19,6 +19,28 @@ Your primary rules are:
 6. **When merging into `develop`, ALWAYS create a dedicated merge commit, even if fast-forward is possible.**
 7. **Push `develop` after the merge succeeds.**
 8. **Never force-push unless explicitly instructed.**
+
+---
+
+# 0. Select and Verify the Repositories
+
+Inspect both repositories by default. Honor an explicit request to limit the run to one.
+
+| Project | Repository root |
+|---|---|
+| FoxtrotEngine | `F:/2026_01/FoxtrotEngine` |
+| Kill Module | `F:/2026_01/-GooCat Studio- Kill Module` |
+
+```powershell
+git -C 'F:/2026_01/FoxtrotEngine' rev-parse --show-toplevel
+git -C 'F:/2026_01/-GooCat Studio- Kill Module' rev-parse --show-toplevel
+```
+
+Verify that each command returns the intended repository root. Run steps 1–29 independently for each verified repository. In the examples below, run every Git command from that repository root or use `git -C "<repository root>"`. Determine `SOURCE_BRANCH`, staging state, local `develop`, and the push remote independently in each repository.
+
+Pair files only within the same repository. Stage and commit each project's files in its own index and history, even when a change spans both projects. A reference to a sibling project's files in a build configuration does not change which repository owns those files.
+
+If a repository is unavailable or an operation fails, report the error for that repository and continue the workflow in the other. If a repository has no in-scope changes or commits to integrate or push, report it as up to date. Provide separate results for both repositories, including any local commits, merge commit, and push outcome.
 
 ---
 
@@ -870,6 +892,6 @@ Push:
 SUCCESS
 ```
 
-If any operation fails, stop and report the exact Git error.
+If any operation fails, stop the workflow in that repository and report the exact Git error. Continue independently in the other repository.
 
 Never claim that a commit, merge, or push succeeded unless the corresponding Git command actually succeeded.

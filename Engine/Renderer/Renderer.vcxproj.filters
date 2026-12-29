@@ -22,6 +22,9 @@
     <ClInclude Include="include\Renderer\ICamera.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="include\Renderer\IDebugDraw.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="include\Renderer\IRenderer.h">
       <Filter>Header Files</Filter>
     </ClInclude>

@@ -17,6 +17,7 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)src\Manager\ResourceManager.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)src\Manager\SceneManager.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)src\Manager\TagManager.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)src\Manager\ObjectPoolManager.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)src\Plugin\FTCore.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)src\ResourceSystem\FTPremade.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)src\Scene\Scene.cpp" />

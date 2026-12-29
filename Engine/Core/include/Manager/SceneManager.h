@@ -105,4 +105,8 @@ namespace Core
 		/// @return Borrowed matching entry, or nullptr when the search does not find one.
 		CORE_API Common::IActor* FindActor(const char* name, Common::IActor* filter);
 	}
+
+	/// @brief Returns the scene gameplay should query.
+	/// Editor play keeps chunk actors on the editor scene, while SceneManager holds runtime spawns.
+	CORE_API Scene* GetActiveScene();
 } // namespace Core

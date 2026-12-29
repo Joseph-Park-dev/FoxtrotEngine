@@ -25,6 +25,7 @@
 #include "Physics2D/OneWayPlatform.h"
 #include "Component/BoxCollider2D.h"
 #include "Component/CircleCollider2D.h"
+#include "Component/Collider2D.h"
 #include "Component/Rigidbody2D.h"
 #ifdef FOXTROT_EDITOR
 	#include "Plugin/ICommandHistory.h"
@@ -98,6 +99,8 @@ namespace Physics2D
 		/// @brief Advances frame-dependent state.
 		/// @param deltaTime Elapsed frame time in seconds.
 		void Update(float deltaTime) override;
+		/// @brief Copies Box2D begin/end contact events onto collider contact maps.
+		void ProcessContactEvents();
 		/// @brief Runs the post-update lifecycle phase.
 		/// @param deltaTime Elapsed frame time in seconds.
 		void LateUpdate(float deltaTime) override;
@@ -269,6 +272,7 @@ namespace Physics2D
 			return;
 
 		b2World_Step(mWorldID, mFixedTimeStep, mSubStepCount);
+		ProcessContactEvents();
 
 		if (!Core::FTCore::GetInstance()->GetIsUpdating())
 			return;
@@ -279,6 +283,47 @@ namespace Physics2D
 			if (!owner || !Core::IsActorActive(owner))
 				continue;
 			(*iter)->Update(deltaTime);
+		}
+	}
+
+	void Physics2D::ProcessContactEvents()
+	{
+		if (!mRegisteredComps)
+			return;
+
+		for (auto iter = mRegisteredComps->Begin(); iter != mRegisteredComps->End(); ++iter)
+		{
+			Collider2D* collider = dynamic_cast<Collider2D*>(*iter);
+			if (collider)
+				collider->BeginContactFrame();
+		}
+
+		const b2ContactEvents events = b2World_GetContactEvents(mWorldID);
+		for (int i = 0; i < events.beginCount; ++i)
+		{
+			const b2ContactBeginTouchEvent& beginEvent = events.beginEvents[i];
+			Collider2D* colliderA = static_cast<Collider2D*>(b2Shape_GetUserData(beginEvent.shapeIdA));
+			Collider2D* colliderB = static_cast<Collider2D*>(b2Shape_GetUserData(beginEvent.shapeIdB));
+			if (!colliderA || !colliderB || !colliderA->GetOwner() || !colliderB->GetOwner())
+				continue;
+
+			colliderA->NoteContact(colliderB->GetOwner()->GetID(), CollisionState::Enter);
+			colliderB->NoteContact(colliderA->GetOwner()->GetID(), CollisionState::Enter);
+		}
+
+		for (int i = 0; i < events.endCount; ++i)
+		{
+			const b2ContactEndTouchEvent& endEvent = events.endEvents[i];
+			if (!b2Shape_IsValid(endEvent.shapeIdA) || !b2Shape_IsValid(endEvent.shapeIdB))
+				continue;
+
+			Collider2D* colliderA = static_cast<Collider2D*>(b2Shape_GetUserData(endEvent.shapeIdA));
+			Collider2D* colliderB = static_cast<Collider2D*>(b2Shape_GetUserData(endEvent.shapeIdB));
+			if (!colliderA || !colliderB || !colliderA->GetOwner() || !colliderB->GetOwner())
+				continue;
+
+			colliderA->NoteContact(colliderB->GetOwner()->GetID(), CollisionState::Exit);
+			colliderB->NoteContact(colliderA->GetOwner()->GetID(), CollisionState::Exit);
 		}
 	}
 

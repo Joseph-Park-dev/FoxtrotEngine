@@ -57,6 +57,15 @@ namespace Physics2D
 		PHYSICS2D_API Math::FTVector2		GetFinalPosition() const;
 		CollisionStatesMap& GetCollisionStates();
 
+		/// @brief Ages Enter to Stay and drops Exit before new contact events are applied.
+		PHYSICS2D_API void BeginContactFrame();
+		/// @brief Records a contact against the other actor id.
+		PHYSICS2D_API void NoteContact(int otherActorId, CollisionState state);
+		/// @brief Returns a contacting actor whose tag matches, or nullptr.
+		PHYSICS2D_API Common::IActor* FindContactActorByTag(const char* tagName, Common::IActor* ignore = nullptr) const;
+		/// @brief True when any current contact actor matches the tag.
+		PHYSICS2D_API bool HasContactWithTag(const char* tagName) const;
+
 		void SetOffsetPos(Math::FTVector2 offsetPos);
 
 		/// <summary>

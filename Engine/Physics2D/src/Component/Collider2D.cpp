@@ -16,6 +16,8 @@
 #include "Debugging/DebugMemAlloc.h"
 #include "FileSystem/FileIOHelper.h"
 #include "FTDS/Dynamic/DynamicArray.h"
+#include "Manager/SceneManager.h"
+#include "Scene/Scene.h"
 
 #ifdef FOXTROT_EDITOR
 	#include "Plugin/ICommandHistory.h"
@@ -53,6 +55,55 @@ namespace Physics2D
 		return mCollisionStates;
 	}
 
+	void Collider2D::BeginContactFrame()
+	{
+		for (auto iter = mCollisionStates.begin(); iter != mCollisionStates.end();)
+		{
+			if (iter->second == CollisionState::Exit)
+			{
+				iter = mCollisionStates.erase(iter);
+				continue;
+			}
+			if (iter->second == CollisionState::Enter)
+				iter->second = CollisionState::Stay;
+			++iter;
+		}
+	}
+
+	void Collider2D::NoteContact(int otherActorId, CollisionState state)
+	{
+		mCollisionStates[otherActorId] = state;
+	}
+
+	Common::IActor* Collider2D::FindContactActorByTag(const char* tagName, Common::IActor* ignore) const
+	{
+		if (!tagName)
+			return nullptr;
+
+		Core::Scene* active	 = Core::GetActiveScene();
+		Core::Scene* runtime = Core::SceneManager::GetInstance() ? Core::SceneManager::GetInstance()->GetCurrentScene() : nullptr;
+		if (!active && !runtime)
+			return nullptr;
+
+		for (const auto& entry : mCollisionStates)
+		{
+			if (entry.second == CollisionState::Exit)
+				continue;
+
+			Common::IActor* actor = active ? active->FindActor(entry.first) : nullptr;
+			if (!actor && runtime && runtime != active)
+				actor = runtime->FindActor(entry.first);
+			if (actor && actor != ignore && actor->CompareTag(tagName))
+				return actor;
+		}
+		return nullptr;
+	}
+
+	bool Collider2D::HasContactWithTag(const char* tagName) const
+	{
+		return FindContactActorByTag(tagName) != nullptr;
+	}
+
 	Math::FTVector2& Collider2D::GetOffsetPosRef()
 	{
 		return mOffset;
@@ -82,6 +133,8 @@ namespace Physics2D
 			rb && b2Body_IsValid(rb->GetBodyID()) && b2Body_GetType(rb->GetBodyID()) == b2_dynamicBody;
 		if (GetOwner()->CompareTag("Platform") || dynamicBody)
 			shapeDef.enablePreSolveEvents = true;
+
+		shapeDef.enableContactEvents = true;
 	}
 
 	void Collider2D::BindShapeToCollider(b2ShapeId shapeId)
@@ -89,6 +142,7 @@ namespace Physics2D
 		if (!b2Shape_IsValid(shapeId))
 			return;
 		b2Shape_SetUserData(shapeId, this);
+		b2Shape_EnableContactEvents(shapeId, true);
 	}
 
 	void Collider2D::GetWorldVerticalBounds(float& minY, float& maxY) const

@@ -1,8 +1,14 @@
+/*
+ * Project: Foxtrot Engine
+ * Author: Unattributed
+ * Last Updated: 2026-12-29T13:10:05.8493234+09:00
+ */
 #include "ModuleHost.h"
 #include "FileSystem/DLLPath.h"
 #include "Foxtrot/Runtime/RuntimeApi.h"
 #include <cstring>
 #include <cstdio>
+#include <filesystem>
 #include <stdexcept>
 
 namespace
@@ -97,7 +103,13 @@ const Foxtrot::ModuleAPI* ModuleHost::Load(const wchar_t* file, const char* expe
 		const DWORD win32 = GetLastError();
 		std::string message = std::string("Cannot load ") + expectedName + " (Win32 " + std::to_string(win32) + ")";
 		if (win32 == ERROR_MOD_NOT_FOUND)
-			message += ". Place the DLL beside the executable or rebuild the Foxtrot_Editor_Debug output under FoxtrotEngine\\Builds.";
+		{
+			const auto location = std::filesystem::path(path).u8string();
+			if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES)
+				message += ". Missing module at " + location + ". Build the plugin for the same configuration as the executable.";
+			else
+				message += ". Found " + location + ". Check that its dependent DLLs are installed for the same configuration.";
+		}
 		else if (win32 == ERROR_PROC_NOT_FOUND)
 			message +=
 				". Game.dll is out of date with Core.dll (common after the Graphics-to-Renderer ABI change). Rebuild the project "

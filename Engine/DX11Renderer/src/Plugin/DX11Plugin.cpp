@@ -1,7 +1,13 @@
+/*
+ * Project: Foxtrot Engine
+ * Author: Unattributed
+ * Last Updated: 2026-12-29T12:45:59.1675259+09:00
+ */
 #include "Manager/AnimationManager.h"
 #include "Manager/DebugShapes.h"
 #include "Manager/LightManager.h"
 #include <cstring>
+#include <filesystem>
 #include <stdexcept>
 #include "Plugin/IPlugin.h"
 #include "Factory/IGraphicsFactory.h"
@@ -18,6 +24,7 @@
 #include "Renderer/DX11Renderer.h"
 #include "Renderer/DX11Window.h"
 #include "Renderer/Camera.h"
+#include "Renderer/IDebugDraw.h"
 #include "FTDS/Dynamic/DynamicArray.h"
 #include "Renderer/FTRectArea.h"
 #include "FileSystem/FileTypes.h"
@@ -155,6 +162,15 @@ namespace DX11
 
 #endif
 
+	class DebugDraw final : public Renderer::IDebugDraw
+	{
+	public:
+		void DrawLine(const Math::FTVector3& start, const Math::FTVector3& end, const Math::FTVector3& color) override
+		{
+			DebugShapes::GetInstance()->DrawLine(start, end, color);
+		}
+	};
+
 	class DX11Plugin :
 		public Core::IPlugin,
 		public Core::IGraphicsFactory
@@ -187,6 +203,11 @@ namespace DX11
 			}
 			if (std::strcmp(name, Renderer::GAME_CAMERA_INTERFACE) == 0)
 				return static_cast<Renderer::ICamera*>(mCamera);
+			if (std::strcmp(name, Renderer::DEBUG_DRAW_INTERFACE) == 0)
+			{
+				static DebugDraw draw;
+				return static_cast<Renderer::IDebugDraw*>(&draw);
+			}
 			if (std::strcmp(name, Renderer::RENDERER_INTERFACE) == 0)
 				return static_cast<Renderer::IRenderer*>(mRenderer);
 
@@ -441,6 +462,13 @@ namespace DX11
 			}
 			mCamera = static_cast<DX11::Camera*>(CreateCamera());
 			mCamera->Initialize(mWindows->At(0), 64, 1.8f);
+			// Standalone chunk loading skips plugin resource data. Even an art-free
+			// scene needs the default shaders to render queued debug lines.
+			Common::FTDS::String assets = *Core::DirectoryHelper::GetInstance()->GetAssetPath();
+			if (assets.IsEmpty())
+				assets = ".\\Assets\\";
+			if (std::filesystem::is_regular_file(std::filesystem::path(assets.C_Str()) / "DefaultRes/Shaders/DebugLineVS.hlsl"))
+				ResourceManager::GetInstance()->LoadDefaultResources(&assets, mRenderer);
 			CreateAndTrackInputDevice(mInputDevices);
 		}
 #else
@@ -706,7 +734,7 @@ namespace DX11
 	/// @param ifs Input stream positioned at the expected data; reading advances its position.
 	void DX11Plugin::LoadResourceData(std::ifstream& ifs)
 	{
-		DX11::ResourceManager::GetInstance()->LoadDefaultResources(Core::DirectoryHelper::GetInstance()->GetProjectPath(), mRenderer);
+		DX11::ResourceManager::GetInstance()->LoadDefaultResources(Core::DirectoryHelper::GetInstance()->GetAssetPath(), mRenderer);
 		DX11::ResourceManager::GetInstance()->LoadResourcesFromChunk(ifs, mRenderer);
 	}
 } // namespace DX11

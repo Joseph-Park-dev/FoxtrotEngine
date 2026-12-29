@@ -1,3 +1,8 @@
+/*
+ * Project: Foxtrot Engine
+ * Author: Unattributed
+ * Last Updated: 2026-12-29T13:10:05.8493234+09:00
+ */
 // ----------------------------------------------------------------
 // Foxtrot Engine 2D
 // Copyright (C) 2025 JungBae Park. All rights reserved.
@@ -147,7 +152,7 @@ namespace DX11
 	void DebugShapes::Initialize(DX11Renderer* renderer)
 	{
 		BindRenderer(renderer);
-		TryResolvePSOs();
+		// ResourceManager resolves the debug PSOs after loading the default shaders.
 		mCamera = ResolveGameCamera();
 	}
 
@@ -245,11 +250,10 @@ namespace DX11
 			return;
 
 		BindRenderer(renderer);
-		if (!mShapePSO)
-			TryResolvePSOs();
-
 		if (mShapes && mShapes->GetSize() > 0)
 		{
+			if (!mShapePSO)
+				TryResolvePSOs();
 			if (!mShapePSO)
 				return;
 

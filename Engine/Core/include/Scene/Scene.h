@@ -41,6 +41,10 @@ namespace Core
 		/// @return True when this scene owned the actor and deleted it.
 		/// @note Invalidates references to the removed actor.
 		CORE_API bool RemoveActor(Common::IActor* actor);
+		/// @brief Removes an actor from active or pending collections without deleting it.
+		/// @param actor Actor to detach when ownership stays with the caller (for example object pools).
+		/// @return True when this scene held the actor and removed it.
+		CORE_API bool DetachActor(Common::IActor* actor);
 
 		/// @brief Searches the scene for an actor matching the supplied identifier or name.
 		/// @param id Actor or entry identifier.

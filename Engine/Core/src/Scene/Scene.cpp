@@ -303,4 +303,26 @@ namespace Core
 
 		return false;
 	}
+
+	bool Scene::DetachActor(Common::IActor* actor)
+	{
+		if (!actor)
+			return false;
+
+		int pos = mPendingActors->Find(actor);
+		if (pos != -1)
+		{
+			mPendingActors->Erase(pos);
+			return true;
+		}
+
+		pos = mActors->Find(actor);
+		if (pos != -1)
+		{
+			mActors->Erase(pos);
+			return true;
+		}
+
+		return false;
+	}
 } // namespace Core

@@ -1,3 +1,8 @@
+/*
+ * Project: Foxtrot Engine
+ * Author: Unattributed
+ * Last Updated: 2026-12-29T12:46:31.9145857+09:00
+ */
 // ----------------------------------------------------------------
 // Foxtrot Engine 2D
 // Copyright (C) 2025 JungBae Park. All rights reserved.
@@ -10,6 +15,7 @@
 
 #include <fstream>
 #include <filesystem>
+#include <string>
 #include <vector>
 
 #include "FileSystem/FileIOHelper.h"
@@ -20,7 +26,6 @@
 #include "Actor/Actor.h"
 #include "Manager/PluginManager.h"
 #include "Manager/TagManager.h"
-#include "Manager/PluginManager.h"
 #include "FTDS/Static/FTString.h"
 
 namespace Core
@@ -59,8 +64,18 @@ namespace Core
 	/// @param chunkPath Path to the .chunk file.
 	void ChunkLoader::LoadChunk(const char* chunkPath)
 	{
+		// Binary mode preserves seek offsets for both LF and CRLF files.
+		::std::ifstream ifs(chunkPath, std::ios::binary);
+		if (!ifs)
+			return;
+
 		Lock();
-		::std::ifstream ifs(chunkPath);
+		struct LoadGuard
+		{
+			ChunkLoader& Loader;
+			~LoadGuard() { Loader.Unlock(); }
+		} guard{ *this };
+		const Common::FileIOHelper::BufferedLoadScope loadScope(ifs);
 
 		if (Common::FTDS::HashMap<Common::FTDS::String, Common::IPlugin*>* plugins = GetAvailablePlugins())
 		{
@@ -73,25 +88,21 @@ namespace Core
 		}
 
 		LoadChunkData(ifs);
+
+		// The editor writes Resource Data before Actor Data. Legacy runtime chunks
+		// put resources last. Core currently skips resources in either ordering.
+		const auto nextPack = ifs.tellg();
+		std::string header;
+		std::getline(ifs, header);
+		ifs.clear();
+		ifs.seekg(nextPack);
+		if (header.substr(0, header.find('<')) == ChunkKey::RES_DATA)
+		{
+			Common::FTDS::String resources(ChunkKey::RES_DATA);
+			Common::FileIOHelper::BeginDataPackLoad(ifs, resources);
+			Common::FileIOHelper::DiscardOpenBufferedPackNamed(ifs, resources);
+		}
 		LoadActorsData(ifs);
-		// LoadPlugins(ifs);
-
-		// Plugin Data;
-		//		-Manager  Data;
-		//		-Resource Data;
-
-		// Actor Data;
-		//		-Loads Actor Properties;
-		//		-Register	 Components;
-
-		// Load premades to Core ResourceManager
-
-		Common::FileIOHelper::BeginDataPackLoad(ifs, ChunkKey::RES_DATA).first;
-
-		// Core::ResourceManager::GetInstance()->LoadResourcesFromChunk(ifs, premadeCount);
-
-		Common::FileIOHelper::EndBufferedLoad(ifs);
-		Unlock();
 	}
 
 	/// @brief Pauses game updates while chunk state is being changed.

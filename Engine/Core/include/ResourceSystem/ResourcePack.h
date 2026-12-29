@@ -1,4 +1,5 @@
 #pragma once
+#include <chrono>
 #include <fstream>
 #include <type_traits>
 #include <stdexcept>
@@ -37,9 +38,17 @@ namespace Common
 		{
 			const Common::FileIOHelper::BufferedLoadScope loadScope(ifs);
 			Common::FTDS::String packName(FTRESOURCE::GetName());
-			size_t resCount = Common::FileIOHelper::BeginDataPackLoad(ifs, packName).first;
-			if (resCount < 1)
+			const std::pair<size_t, Common::FTDS::String> opened =
+				Common::FileIOHelper::BeginDataPackLoad(ifs, packName);
+			// A missed keyed open returns count 0 without pushing. Discarding then pops the parent.
+			if (!(opened.second == packName))
 				return;
+			const size_t resCount = opened.first;
+			if (resCount < 1)
+			{
+				Common::FileIOHelper::DiscardOpenBufferedPack(ifs, false);
+				return;
+			}
 
 			mResources->Reserve(resCount);
 			Common::FTDS::DynamicArray<Common::FTDS::String> names;
@@ -57,9 +66,17 @@ namespace Common
 		{
 			const Common::FileIOHelper::BufferedLoadScope loadScope(ifs);
 			Common::FTDS::String packName(FTRESOURCE::GetName());
-			size_t resCount = Common::FileIOHelper::BeginDataPackLoad(ifs, packName).first;
-			if (resCount < 1)
+			const std::pair<size_t, Common::FTDS::String> opened =
+				Common::FileIOHelper::BeginDataPackLoad(ifs, packName);
+			// A missed keyed open returns count 0 without pushing. Discarding then pops the parent.
+			if (!(opened.second == packName))
 				return;
+			const size_t resCount = opened.first;
+			if (resCount < 1)
+			{
+				Common::FileIOHelper::DiscardOpenBufferedPack(ifs, false);
+				return;
+			}
 
 			mResources->Reserve(resCount);
 			Common::FTDS::DynamicArray<Common::FTDS::String> names;
@@ -454,9 +471,35 @@ namespace Common
 			};
 
 			Common::FTDS::String packName(FTRESOURCE::GetName());
-			size_t count = Common::FileIOHelper::BeginDataPackLoad(ifs, packName).first;
-			if (count < 1)
+			const std::pair<size_t, Common::FTDS::String> opened =
+				Common::FileIOHelper::BeginDataPackLoad(ifs, packName);
+			const bool nameMatch = opened.second == packName;
+			// #region agent log
+			{
+				std::ofstream dbg(R"(F:\2026_01\FoxtrotEngine\.cursor\debug-acea32.log)", std::ios::app);
+				if (dbg)
+				{
+					const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+						std::chrono::system_clock::now().time_since_epoch()).count();
+					dbg << "{\"sessionId\":\"acea32\",\"runId\":\"post-fix\",\"hypothesisId\":\"D\",\"location\":\"ResourcePack.h:LoadReferencedResourcesFromChunk\","
+						<< "\"message\":\"open_result\",\"data\":{\"requested\":\""
+						<< (packName.C_Str() ? packName.C_Str() : "")
+						<< "\",\"opened\":\"" << (opened.second.C_Str() ? opened.second.C_Str() : "")
+						<< "\",\"count\":" << opened.first
+						<< ",\"nameMatch\":" << (nameMatch ? "true" : "false")
+						<< "},\"timestamp\":" << ms << "}\n";
+				}
+			}
+			// #endregion
+			// A missed keyed open returns count 0 without pushing. Discarding then pops the parent.
+			if (!nameMatch)
 				return;
+			size_t count = opened.first;
+			if (count < 1)
+			{
+				Common::FileIOHelper::DiscardOpenBufferedPack(ifs, false);
+				return;
+			}
 
 			if (mResources->GetSize() == 0 && mResources->Capacity() < count)
 				mResources->Reserve(count);

@@ -26,6 +26,7 @@
 <ClInclude Include="include\Component\ITileMapRenderer.h"/>
 <ClInclude Include="include\Factory\GraphicsFactory.h"/>
 <ClInclude Include="include\Renderer\ICamera.h"/>
+<ClInclude Include="include\Renderer\IDebugDraw.h"/>
 <ClInclude Include="include\Renderer\IRenderer.h"/>
 <ClInclude Include="include\Renderer\IRenderArea.h"/>
 <ClInclude Include="include\Renderer\IWindow.h"/>

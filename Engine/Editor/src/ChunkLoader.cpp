@@ -9,6 +9,7 @@
 
 #include "ChunkLoader.h"
 
+#include <chrono>
 #include <cstdio>
 #include <fstream>
 #include <vector>
@@ -197,6 +198,20 @@ namespace Editor
 	{
 		Lock();
 		std::ifstream ifs(chunkPath);
+		// #region agent log
+		{
+			const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+				std::chrono::system_clock::now().time_since_epoch()).count();
+			std::ofstream dbg(R"(F:\2026_01\FoxtrotEngine\.cursor\debug-588014.log)", std::ios::app);
+			if (dbg)
+			{
+				dbg << "{\"sessionId\":\"588014\",\"hypothesisId\":\"C\",\"location\":\"Editor ChunkLoader.cpp:LoadChunk\","
+					   "\"message\":\"start\",\"data\":{\"chunkPath\":\""
+					<< (chunkPath ? chunkPath : "") << "\",\"good\":" << (ifs.good() ? "true" : "false")
+					<< "},\"timestamp\":" << ms << "}\n";
+			}
+		}
+		// #endregion
 		const Common::FileIOHelper::BufferedLoadScope loadScope(ifs);
 		ChunkLoader::LoadChunkData(ifs);
 
@@ -223,6 +238,7 @@ namespace Editor
 				static_cast<Core::IEditorResourceService*>(resService)->LoadReferencedResources(ifs);
 			else
 				Common::FileIOHelper::DiscardOpenBufferedPack(ifs);
+			Common::FileIOHelper::DiscardOpenBufferedPackNamed(ifs, dllName);
 		}
 
 		if (auto* plugins = Core::GetAvailablePlugins())
@@ -241,6 +257,20 @@ namespace Editor
 		Core::PluginManager::GetInstance()->Initialize();
 		Core::PluginManager::GetInstance()->InitializeComponents();
 		Core::PluginManager::GetInstance()->Setup();
+
+		// #region agent log
+		{
+			const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+				std::chrono::system_clock::now().time_since_epoch()).count();
+			std::ofstream dbg(R"(F:\2026_01\FoxtrotEngine\.cursor\debug-acea32.log)", std::ios::app);
+			if (dbg)
+			{
+				dbg << "{\"sessionId\":\"acea32\",\"runId\":\"post-fix\",\"hypothesisId\":\"C\",\"location\":\"ChunkLoader.cpp:LoadChunk\","
+					<< "\"message\":\"load_complete\",\"data\":{\"chunkPath\":\""
+					<< (chunkPath ? chunkPath : "") << "\"},\"timestamp\":" << ms << "}\n";
+			}
+		}
+		// #endregion
 
 		Unlock();
 	}

@@ -1,4 +1,8 @@
-#include <imgui.h>
+/*
+ * Project: Foxtrot Engine
+ * Author: Unattributed
+ * Last Updated: 2026-12-29T12:44:52.7265668+09:00
+ */
 // ----------------------------------------------------------------
 // Foxtrot Engine 2D
 // Copyright (C) 2025 JungBae Park. All rights reserved.
@@ -12,8 +16,9 @@
 #include <d3d11.h>
 #include <wrl.h>
 #include <functional>
-#define IMGUI_DEFINE_MATH_OPERATORS
-#include <imgui.h>
+#ifdef FOXTROT_EDITOR
+	#include <imgui.h>
+#endif
 
 #include "Renderer/DX11Renderer.h"
 #include "Utility/DX11Utils.h"
@@ -177,7 +182,14 @@ namespace DX11 {
 void DestroyViewportRenderer(ViewportRenderer* renderer) { delete renderer; }
 /// @brief Updates the editor gui context used by subsequent operations.
 /// @param context Replacement editor gui context.
-void SetEditorGuiContext(void* context) { ImGui::SetCurrentContext(static_cast<ImGuiContext*>(context)); }
+void SetEditorGuiContext(void* context)
+{
+#ifdef FOXTROT_EDITOR
+	ImGui::SetCurrentContext(static_cast<ImGuiContext*>(context));
+#else
+	(void)context;
+#endif
+}
 }
 
 /// @brief Completes destruction through the object's inheritance hierarchy.

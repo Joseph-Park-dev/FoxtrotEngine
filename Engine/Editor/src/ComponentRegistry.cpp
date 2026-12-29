@@ -1,3 +1,8 @@
+/*
+ * Project: Foxtrot Engine
+ * Author: Unattributed
+ * Last Updated: 2026-12-29T15:56:36.8293387+09:00
+ */
 // ----------------------------------------------------------------
 // Foxtrot Engine 2D
 // Copyright (C) 2025 JungBae Park. All rights reserved.
@@ -22,6 +27,8 @@
 namespace
 {
 	constexpr const char* DLL_LIST = ".\\DLL List.ftconfig";
+	// The Add Components menu merges engine plugins and up to 64 Game scripts.
+	constexpr size_t COMPONENT_FACTORY_CAPACITY = 128;
 }
 
 namespace Editor
@@ -127,7 +134,7 @@ namespace Editor
 
 	/// @brief Initializes the component factory map.
 	ComponentRegistry::ComponentRegistry()
-		: mComponentFactories(32)
+		: mComponentFactories(COMPONENT_FACTORY_CAPACITY)
 	{
 	}
 

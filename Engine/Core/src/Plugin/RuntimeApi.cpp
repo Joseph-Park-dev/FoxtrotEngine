@@ -1,3 +1,8 @@
+/*
+ * Project: Foxtrot Engine
+ * Author: Unattributed
+ * Last Updated: 2026-12-29T12:54:04.3072638+09:00
+ */
 #include "Foxtrot/Runtime/RuntimeApi.h"
 
 #include <vector>
@@ -96,6 +101,9 @@ namespace
 	bool				  comInitialized = false;
 	bool				  initialized	 = false;
 	bool				  stopped		 = false;
+#ifndef FOXTROT_EDITOR
+	bool                  startupPending = false;
+#endif
 #ifdef FOXTROT_EDITOR
 	Common::IPlugin* corePlugin = nullptr;
 #endif // FOXTROT_EDITOR
@@ -140,6 +148,9 @@ namespace
 
 			if (!Core::FTCore::GetInstance()->Initialize())
 				return Foxtrot::Status::Failed;
+#ifndef FOXTROT_EDITOR
+			startupPending = true;
+#endif
 #ifdef FOXTROT_EDITOR
 			corePlugin = Core::CreateCorePlugin();
 			Core::PluginManager::GetInstance()->Attach("Core", corePlugin);
@@ -277,6 +288,22 @@ namespace
 	{
 		try
 		{
+#ifndef FOXTROT_EDITOR
+			// SceneManager already owns an empty scene at initialization. Wait until
+			// the host has attached the script factories before loading the first chunk.
+			if (startupPending)
+			{
+				startupPending = false;
+				auto* scenes = Core::SceneManager::GetInstance();
+				if (!scenes->ChunkList()->IsEmpty() && scenes->GetCurrentScene()->Actors()->IsEmpty())
+				{
+					scenes->SwitchScene(0);
+					Core::PluginManager::GetInstance()->InitializeComponents();
+					Core::PluginManager::GetInstance()->Setup();
+					FtLog("Loaded startup chunk");
+				}
+			}
+#endif
 			Core::FTCore::GetInstance()->RunFrames(maxFrames);
 			return Foxtrot::Status::Ok;
 		}

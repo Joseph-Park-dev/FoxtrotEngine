@@ -1,3 +1,8 @@
+/*
+ * Project: Foxtrot Engine
+ * Author: Unattributed
+ * Last Updated: 2026-12-29T12:43:34.4066445+09:00
+ */
 #include "ResourceSystem/Shader/FTVertexShader.h"
 
 #include "Renderer/DX11Renderer.h"
@@ -52,9 +57,7 @@ namespace DX11
 		: DX11::FTShader(resDef)
 		, mShader(nullptr)
 		, mInputLayout(nullptr)
-#ifdef FOXTROT_EDITOR
 		, mSemanticItems(DBG_NEW Common::FTDS::DynamicArray<SemanticItem*>())
-#endif // FOXTROT_EDITOR
 	{
 		SetType(ShaderType::VERTEX_SHADER);
 		LoadMetaData(resDef);
@@ -65,14 +68,12 @@ namespace DX11
 	/// @brief Releases the resources managed by this instance during destruction.
 	FTVertexShader::~FTVertexShader()
 	{
-#ifdef FOXTROT_EDITOR
 		mSemanticItems->IterateArray([](SemanticItem* item) {
 			delete item;
 			item = nullptr;
 		});
 
 		delete mSemanticItems;
-#endif
 	}
 
 	/// @brief Serializes this object's persistent properties to a .chunk stream.

@@ -20,6 +20,7 @@
 #include "Manager/TagManager.h"
 #include "Manager/ResourceManager.h"
 #include "Manager/EventManager.h"
+#include "Manager/ObjectPoolManager.h"
 #include "Manager/DirectoryHelper.h"
 #include "Manager/PluginManager.h"
 #include "TemplateFunctions.h"
@@ -195,6 +196,15 @@ namespace Core
 
 		try
 		{
+			if (ObjectPoolManager::GetInstance())
+				ObjectPoolManager::GetInstance()->DestroyAllPooledActors();
+		}
+		catch (...)
+		{
+		}
+
+		try
+		{
 			if (auto scene = SceneManager::GetInstance()->GetCurrentScene())
 				scene->DeleteAll();
 		}
@@ -202,6 +212,7 @@ namespace Core
 		{
 		}
 
+		destroySingleton([] { ObjectPoolManager::Destroy(); });
 		destroySingleton([] { SceneManager::Destroy(); });
 		destroySingleton([] { ResourceManager::Destroy(); });
 		destroySingleton([] { EventManager::Destroy(); });

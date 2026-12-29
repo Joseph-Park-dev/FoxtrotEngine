@@ -348,9 +348,14 @@ namespace Common
 		private:
 			std::ifstream& mStream;
 		};
-		/// @brief Marks the current open buffered pack (and nested packs) consumed without loading.
+		/// @brief Marks the current open buffered pack consumed without loading.
 		/// @param ifs Stream with an open buffered pack on the stack.
-		FT_CORE_API static void DiscardOpenBufferedPack(std::ifstream& ifs);
+		/// @param collapseFinishedParents When true, pops finished parent packs after the current one.
+		FT_CORE_API static void DiscardOpenBufferedPack(std::ifstream& ifs, bool collapseFinishedParents = true);
+		/// @brief Closes the current pack when its name matches. No-op when that pack was already popped.
+		/// @param ifs Stream with buffered pack state.
+		/// @param name Pack name that must be the current top of the stack.
+		FT_CORE_API static void DiscardOpenBufferedPackNamed(std::ifstream& ifs, const Common::FTDS::String& name);
 		/// @brief Drops all buffered pack state (process or session shutdown).
 		FT_CORE_API static void ReleaseAllBufferedLoads();
 		/// @brief Clears in-memory chunk save buffers without writing to disk.

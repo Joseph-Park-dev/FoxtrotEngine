@@ -8,6 +8,9 @@
 
 #include "FileSystem/FileIOHelper.h"
 
+#include <chrono>
+#include <fstream>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -15,6 +18,33 @@ namespace Common
 {
 	namespace
 	{
+		// #region agent log
+		void AgentDebugLog588014(const char* hypothesisId, const char* location, const char* message, const char* dataJson)
+		{
+			const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+				std::chrono::system_clock::now().time_since_epoch()).count();
+			std::ofstream out(R"(F:\2026_01\FoxtrotEngine\.cursor\debug-588014.log)", std::ios::app);
+			if (!out)
+				return;
+			out << "{\"sessionId\":\"588014\",\"hypothesisId\":\"" << hypothesisId << "\",\"location\":\"" << location
+				<< "\",\"message\":\"" << message << "\",\"data\":" << dataJson << ",\"timestamp\":" << ms << "}\n";
+		}
+
+		// #region agent log
+		void AgentDebugLogAcea32(const char* hypothesisId, const char* location, const char* message, const char* dataJson)
+		{
+			const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+				std::chrono::system_clock::now().time_since_epoch()).count();
+			std::ofstream out(R"(F:\2026_01\FoxtrotEngine\.cursor\debug-acea32.log)", std::ios::app);
+			if (!out)
+				return;
+			out << "{\"sessionId\":\"acea32\",\"runId\":\"post-fix\",\"hypothesisId\":\"" << hypothesisId
+				<< "\",\"location\":\"" << location << "\",\"message\":\"" << message << "\",\"data\":" << dataJson
+				<< ",\"timestamp\":" << ms << "}\n";
+		}
+		// #endregion
+		// #endregion
+
 		struct Pack;
 
 		struct PackEntry
@@ -114,6 +144,9 @@ namespace Common
 
 		bool AllEntriesConsumed(const Pack* pack)
 		{
+			// Zero-entry packs are vacuously "done" but must stay on the stack until explicitly closed.
+			if (!pack || pack->Entries.empty())
+				return false;
 			for (const PackEntry& entry : pack->Entries)
 			{
 				if (!entry.Consumed)
@@ -264,7 +297,19 @@ namespace Common
 			}
 
 			if (!found || !found->Child)
+			{
+				// #region agent log
+				{
+					std::string data = "{\"key\":\"";
+					data += key.C_Str() ? key.C_Str() : "";
+					data += "\",\"stackSize\":";
+					data += std::to_string(state.Stack.size());
+					data += "}";
+					AgentDebugLog588014("B", "FileIOHelper.cpp:OpenBufferedChild", "child_not_found", data.c_str());
+				}
+				// #endregion
 				return std::make_pair(static_cast<size_t>(0), Common::FTDS::String());
+			}
 
 			const size_t		 count = found->Child->Entries.size();
 			Common::FTDS::String name;
@@ -437,6 +482,21 @@ namespace Common
 	/// @return Pair containing the direct entry count and parsed pack name.
 	std::pair<size_t, Common::FTDS::String> Common::FileIOHelper::BeginDataPackLoad(std::ifstream& ifs, const Common::FTDS::String& dataPackKey)
 	{
+		// #region agent log
+		{
+			StreamPacks* stateBefore = FindPacks(ifs);
+			const size_t stackBefore = stateBefore ? stateBefore->Stack.size() : 0;
+			const bool	 hasState	 = stateBefore != nullptr;
+			std::string	 data		 = "{\"packKey\":\"";
+			data += dataPackKey.C_Str() ? dataPackKey.C_Str() : "";
+			data += "\",\"hasState\":";
+			data += hasState ? "true" : "false";
+			data += ",\"stackBefore\":";
+			data += std::to_string(stackBefore);
+			data += "}";
+			AgentDebugLog588014("B", "FileIOHelper.cpp:BeginDataPackLoad(key)", "enter", data.c_str());
+		}
+		// #endregion
 		if (StreamPacks* state = FindPacks(ifs))
 		{
 			if (!state->Stack.empty())
@@ -454,6 +514,17 @@ namespace Common
 		if (!(name == dataPackKey))
 		{
 			printf("name mismatch!\n");
+			// #region agent log
+			{
+				std::string data = "{\"expected\":\"";
+				data += dataPackKey.C_Str() ? dataPackKey.C_Str() : "";
+				data += "\",\"got\":\"";
+				data += name.C_Str() ? name.C_Str() : "";
+				data += "\"}";
+				AgentDebugLog588014("B", "FileIOHelper.cpp:BeginDataPackLoad(key)", "name_mismatch", data.c_str());
+				AgentDebugLogAcea32("C", "FileIOHelper.cpp:BeginDataPackLoad(key)", "name_mismatch", data.c_str());
+			}
+			// #endregion
 		}
 		assert(name == dataPackKey);
 
@@ -876,6 +947,23 @@ namespace Common
 		names.Clear();
 		StreamPacks* state = FindPacks(ifs);
 		const bool	 open  = state && !state->Stack.empty();
+		// #region agent log
+		{
+			std::string topPack = "null";
+			if (open && state->Stack.back()->Name.C_Str() && state->Stack.back()->Name.C_Str()[0])
+				topPack = state->Stack.back()->Name.C_Str();
+			std::string data = "{\"hasState\":";
+			data += state ? "true" : "false";
+			data += ",\"stackSize\":";
+			data += state ? std::to_string(state->Stack.size()) : "0";
+			data += ",\"topPack\":\"";
+			data += topPack;
+			data += "\",\"open\":";
+			data += open ? "true" : "false";
+			data += "}";
+			AgentDebugLog588014("A", "FileIOHelper.cpp:CopyChildDataPackNames", "pre_assert", data.c_str());
+		}
+		// #endregion
 		assert(open);
 		if (!open)
 			return;
@@ -1371,17 +1459,58 @@ namespace Common
 
 	void FileIOHelper::EndBufferedLoad(std::ifstream& ifs)
 	{
+		// #region agent log
+		{
+			StreamPacks* state = FindPacks(ifs);
+			std::string	 data   = "{\"hadState\":";
+			data += state ? "true" : "false";
+			data += ",\"stackSize\":";
+			data += state ? std::to_string(state->Stack.size()) : "0";
+			data += "}";
+			AgentDebugLog588014("A", "FileIOHelper.cpp:EndBufferedLoad", "detach", data.c_str());
+		}
+		// #endregion
 		DetachStreamPacks(ifs);
 	}
 
-	void FileIOHelper::DiscardOpenBufferedPack(std::ifstream& ifs)
+	void FileIOHelper::DiscardOpenBufferedPack(std::ifstream& ifs, bool collapseFinishedParents)
 	{
 		StreamPacks* state = FindPacks(ifs);
 		if (!state || state->Stack.empty())
 			return;
 
+		// #region agent log
+		{
+			std::string data = "{\"top\":\"";
+			const char* top = state->Stack.back()->Name.C_Str();
+			data += top ? top : "";
+			data += "\",\"stackSize\":";
+			data += std::to_string(state->Stack.size());
+			data += ",\"collapseParents\":";
+			data += collapseFinishedParents ? "true" : "false";
+			data += "}";
+			AgentDebugLogAcea32("D", "FileIOHelper.cpp:DiscardOpenBufferedPack", "pop", data.c_str());
+		}
+		// #endregion
 		DiscardPackTree(state->Stack.back());
-		PopFinishedPacks(ifs);
+		state->Stack.pop_back();
+		if (state->Stack.empty())
+		{
+			DetachStreamPacks(ifs);
+			return;
+		}
+		if (collapseFinishedParents)
+			PopFinishedPacks(ifs);
+	}
+
+	void FileIOHelper::DiscardOpenBufferedPackNamed(std::ifstream& ifs, const Common::FTDS::String& name)
+	{
+		StreamPacks* state = FindPacks(ifs);
+		if (!state || state->Stack.empty())
+			return;
+		if (!FieldKeyMatches(state->Stack.back()->Name, name))
+			return;
+		DiscardOpenBufferedPack(ifs, true);
 	}
 
 	void FileIOHelper::ReleaseAllBufferedLoads()

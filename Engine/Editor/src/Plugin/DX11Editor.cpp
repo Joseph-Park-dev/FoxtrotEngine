@@ -1,3 +1,9 @@
+/*
+ * Project: Foxtrot Engine
+ * Author: Unattributed
+ * Last Updated: 2026-12-29T12:45:58.5077934+09:00
+ */
+#include <cstring>
 #include "Manager/EditorShapes.h"
 #include "Manager/EditorEventManager.h"
 #include <stdexcept>
@@ -206,6 +212,20 @@ namespace Editor
 	public:
 		const char* GetName() override { return "DX11Editor"; }
 
+		// Borrowed play-session services. Game plugins can use these without linking Editor.dll.
+		void* QueryInterface(const char* name) noexcept override
+		{
+			if (!name)
+				return nullptr;
+			if (std::strcmp(name, "GameScene") == 0)
+				return mGuiReady ? EditorSceneManager::GetInstance()->GetCurrentScene() : nullptr;
+			if (std::strcmp(name, "InputDevice") == 0)
+				return static_cast<InputSystem::IInputDevice*>(mInputDevice);
+			if (std::strcmp(name, Renderer::GAME_CAMERA_INTERFACE) == 0)
+				return static_cast<Renderer::ICamera*>(mGameCamera);
+			return nullptr;
+		}
+
 	public:
 		/// @brief Initializes the services and state required before this object's runtime lifecycle begins.
 		/// @throws std::runtime_error If the operation encounters the failure condition checked by this implementation.
@@ -412,6 +432,11 @@ namespace Editor
 	/// @brief Dispatches input for the current frame to the relevant engine objects.
 	void DX11Editor::ProcessInput()
 	{
+		// The editor creates its own device outside the graphics plugin's polling list.
+		auto* target = mGameWin && mGameWin->GetHandle() == GetForegroundWindow() ? mGameWin : mEditorWin;
+		if (mInputDevice && target)
+			mInputDevice->Update(target);
+
 		mEditorCamera->ProcessInput(mInputDevice);
 	}
 

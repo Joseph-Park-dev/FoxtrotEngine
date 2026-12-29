@@ -69,6 +69,16 @@
     <ClInclude Include="include\ModuleHost.h" />
   </ItemGroup>
   <ItemGroup>
+    <!-- These modules are loaded by name from DLL List.ftconfig, never linked into the host. -->
+    <ProjectReference Include="..\GenericData\GenericData.vcxproj">
+      <Project>{895c9af5-f0d9-403d-af4f-5ffe5e4ffd94}</Project>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\-GooCat Studio- Kill Module\-GooCat Studio- Kill Module.vcxproj"
+                      Condition="Exists('$(MSBuildProjectDirectory)\..\..\..\-GooCat Studio- Kill Module\-GooCat Studio- Kill Module.vcxproj')">
+      <Project>{e90b984c-0e12-4e5b-a96e-26c2b3f1804d}</Project>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+    </ProjectReference>
     <ProjectReference Include="..\Core\Core.vcxproj">
       <Project>{cce9835e-f788-4b51-930b-d7805ac1e2a0}</Project>
       <LinkLibraryDependencies>false</LinkLibraryDependencies>

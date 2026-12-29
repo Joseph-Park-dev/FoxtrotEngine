@@ -1,3 +1,8 @@
+/*
+ * Project: Foxtrot Engine
+ * Author: Unattributed
+ * Last Updated: 2026-12-29T12:43:51.5183792+09:00
+ */
 // ----------------------------------------------------------------
 // Foxtrot Engine 2D
 // Copyright (C) 2025 JungBae Park. All rights reserved.
@@ -387,7 +392,10 @@ namespace Core
 		Common::FTDS::String childPack(Common::ChunkKey::CHILD);
 		size_t childCount = Common::FileIOHelper::BeginDataPackLoad(ifs, childPack).first;
 
-		if (0 < childCount)
+		// Empty packs remain open until explicitly closed. Parent is a sibling.
+		if (childCount == 0)
+			Common::FileIOHelper::DiscardOpenBufferedPackNamed(ifs, childPack);
+		else
 		{
 			for (size_t i = 0; i < childCount; ++i)
 			{

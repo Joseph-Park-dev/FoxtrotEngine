@@ -10,6 +10,7 @@
 
 #include "Utility/TypeDefinitions.h"
 #include "Manager/EventManager.h"
+#include "Manager/ObjectPoolManager.h"
 #include "Manager/ResourceManager.h"
 #include "ResourceSystem/FTPremade.h"
 #include "Actor/Actor.h"
@@ -66,6 +67,21 @@ namespace Core
 
 	/// @brief Releases the managed instance or schedules the specified actor for destruction.
 	/// @param actor Actor participating in this operation.
+	Common::IActor* SpawnPooled(const char* premadeKey)
+	{
+		return ObjectPoolManager::GetInstance()->Spawn(premadeKey);
+	}
+
+	Common::IActor* SpawnPooled(const char* premadeKey, Math::FTVector3 pos)
+	{
+		return ObjectPoolManager::GetInstance()->Spawn(premadeKey, pos);
+	}
+
+	bool ReleasePooled(Common::IActor* actor)
+	{
+		return ObjectPoolManager::GetInstance()->Release(actor);
+	}
+
 	void Destroy(Common::IActor* actor)
 	{
 		if (!actor)

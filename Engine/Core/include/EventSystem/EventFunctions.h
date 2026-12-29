@@ -12,10 +12,7 @@
 #pragma once
 #include "Plugin/CoreExports.h"
 
-namespace Math
-{
-	class FTVector3;
-}
+#include "FTMath.h"
 
 namespace Common
 {
@@ -39,6 +36,20 @@ namespace Core
 	/// @param premadeName Registered name of the premade resource.
 	/// @return Created instantiate instance or resource.
 	CORE_API Common::IActor* Instantiate(const char* premadeName);
+
+	/// @brief Creates an actor from the premade pool, growing the pool when no idle instance exists.
+	/// @param premadeKey Registered FTPremade resource name.
+	/// @note Calls Setup() on each component after the actor is reactivated; implementations should tolerate repeated Setup.
+	CORE_API Common::IActor* SpawnPooled(const char* premadeKey);
+	/// @brief Creates a pooled actor and sets its world position on acquire.
+	/// @param premadeKey Registered FTPremade resource name.
+	/// @param pos World position for the spawned actor.
+	CORE_API Common::IActor* SpawnPooled(const char* premadeKey, Math::FTVector3 pos);
+	/// @brief Returns a pooled actor to the idle pool for its premade key.
+	/// @param actor Actor previously obtained from SpawnPooled.
+	/// @return True when the actor was released to the pool.
+	CORE_API bool ReleasePooled(Common::IActor* actor);
+
 	/// @brief Provides an empty lifecycle or extension hook for this implementation.
 	/// @param actor Actor participating in this operation.
 	CORE_API void Destroy(Common::IActor* actor);

@@ -1,5 +1,6 @@
 #include "Actor/ActorData.h"
 
+#include <chrono>
 #include <cstring>
 #include <fstream>
 
@@ -547,13 +548,26 @@ namespace Common
 	/// @param ifs Input stream positioned at the expected data; reading advances its position.
 	void Common::ActorData::LoadComponents(std::ifstream& ifs)
 	{
+		Common::FTDS::DynamicArray<Common::FTDS::HashMap<Common::FTDS::String, ComponentFactoryEntry>*> factories;
+		LoadImportedComponentFactories(factories);
+
 		Common::FTDS::String components(ChunkKey::COMPONENTS);
 		std::pair<size_t, Common::FTDS::String> pack = Common::FileIOHelper::BeginDataPackLoad(ifs, components);
 		Components->Reserve(pack.first);
 
-		Common::FTDS::DynamicArray<Common::FTDS::HashMap<Common::FTDS::String, ComponentFactoryEntry>*> factories;
-		LoadImportedComponentFactories(factories);
-
+		// #region agent log
+		{
+			const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+				std::chrono::system_clock::now().time_since_epoch()).count();
+			std::ofstream dbg(R"(F:\2026_01\FoxtrotEngine\.cursor\debug-588014.log)", std::ios::app);
+			if (dbg)
+			{
+				dbg << "{\"sessionId\":\"588014\",\"hypothesisId\":\"E\",\"location\":\"ActorData.cpp:LoadComponents\","
+					   "\"message\":\"before_copy_children\",\"data\":{\"compPackCount\":"
+					<< pack.first << ",\"packName\":\"" << pack.second.C_Str() << "\"},\"timestamp\":" << ms << "}\n";
+			}
+		}
+		// #endregion
 		Common::FTDS::DynamicArray<Common::FTDS::String> names;
 		Common::FileIOHelper::CopyChildDataPackNames(ifs, names);
 		for (size_t i = 0; i < names.GetSize(); ++i)
@@ -580,6 +594,9 @@ namespace Common
 			if (component)
 				component->LoadProperties(ifs);
 		}
+
+		if (pack.first == 0)
+			Common::FileIOHelper::DiscardOpenBufferedPack(ifs);
 
 		for (size_t i = 0; i < factories.GetSize(); ++i)
 			delete factories.At(i);
